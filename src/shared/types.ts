@@ -165,8 +165,18 @@ export type ToolbarAction =
  * Explain and Ask (toolbar -> background)
  * ------------------------------------------------------------------ */
 
+export const HIGHLIGHT_ACTIONS = ['explain', 'summarize', 'define', 'translate', 'find_in_tabs'] as const;
+export type HighlightAction = typeof HIGHLIGHT_ACTIONS[number];
+export const TRANSLATION_LANGUAGES = [
+  'Arabic', 'Chinese (Simplified)', 'English', 'French', 'German',
+  'Hindi', 'Japanese', 'Portuguese', 'Spanish',
+] as const;
+export type TargetLanguage = typeof TRANSLATION_LANGUAGES[number];
+
 /** Explain the selection, or answer `question` about it, for the sender's tab. */
 export interface ExplainRun {
+  action?: HighlightAction;
+  targetLanguage?: TargetLanguage;
   text: string;
   /** The page the text was selected on. The worker refuses if the tab has moved on. */
   url: string;

@@ -1,10 +1,26 @@
-# Ticket #10 implementation record
+# Settings and privacy
+
+Complete privacy onboarding in the side panel to enable selection and tab
+context. Settings lists blocked sites and lets you add or remove domains.
+Adding a domain also blocks its subdomains. Changes take effect immediately.
+
+Highlight menu AI actions send selected text and may send readable context
+from the current page and eligible loaded tabs in the same window. The
+background worker chooses these tabs and checks privacy before extracting and
+sending context. Find in my tabs searches the context available through the
+same pipeline. Chat uses the eligible tabs selected in the side panel.
+
+Settings can clear the current page's notes or clear all locally saved
+extension data. Both operations require confirmation. The domain blocklist
+and onboarding preference are stored separately and survive deletion.
+
+## Implementation record (ticket #10)
 
 Branch: `arielle/settings-privacy`, created after `git pull --ff-only origin main`.
 Base: `ce263d5aaa1173f0790b91ea484b4cdda1c595dc` (latest fetched `origin/main`).
 No commits, pushes, or PRs were made.
 
-## Files
+### Files
 
 Created:
 
@@ -38,7 +54,7 @@ Modified:
 - `src/sidepanel/views/ThisPageView.tsx`: privacy-aware restriction message.
 - `tests/browser/toolbar.spec.ts`: onboarding setup and packaged privacy flow.
 
-## Verification
+### Verification
 
 - `npm test`: 88 tests passed across 9 files.
 - `npm run typecheck`: passed (also run by production build).
@@ -58,7 +74,7 @@ side-panel tests. Browser tests opened the panel HTML as an extension tab.
 Current-page and all-data deletion, cancellation, failures and rollback were
 verified by unit/UI tests. No manual browser tests were performed.
 
-## Limits and demonstration
+### Limits and demonstration
 
 No PRD was supplied. Blocklist and onboarding preferences are intentionally
 preserved by deletion. Saved content is physically deleted from existing Dexie

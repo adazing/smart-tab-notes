@@ -36,7 +36,10 @@ test.beforeAll(async () => {
   extensionId = new URL(worker.url()).host;
   await completePrivacyOnboarding(context, extensionId);
   type Storage = { chrome: { storage: { local: { set: (items: object) => Promise<void> } } } };
-  await worker.evaluate(url => (globalThis as unknown as Storage).chrome.storage.local.set({ apiBaseUrl: url }), backend.url);
+  await worker.evaluate(url => (globalThis as unknown as Storage).chrome.storage.local.set({
+    apiBaseUrl: url,
+    privacySettings: { blockedDomains: [], onboardingComplete: true },
+  }), backend.url);
 });
 test.afterAll(async () => {
   await backend?.close();

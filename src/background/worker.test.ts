@@ -75,8 +75,13 @@ describe('runExplain', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubGlobal('chrome', {
-      tabs: { query: vi.fn(async () => [current, tab(2, 'https://site2.example/')]) },
-      storage: { local: { get: vi.fn(async () => ({})) } },
+      tabs: {
+        query: vi.fn(async () => [current, tab(2, 'https://site2.example/')]),
+        get: vi.fn(async (id: number) => id === 1 ? current : tab(2, 'https://site2.example/')),
+      },
+      storage: { local: { get: vi.fn(async () => ({
+        [PRIVACY_KEY]: { onboardingComplete: true, blockedDomains: [] },
+      })) } },
     });
     vi.mocked(getTabContext).mockResolvedValue([context(1, 'page'), context(2, 'other')]);
   });
@@ -91,6 +96,18 @@ describe('runExplain', () => {
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('http://localhost:8000/explain');
     expect(JSON.parse(init.body as string)).toMatchObject({ selected_text: 'word', page_text: 'page' });
+  });
+
+  it('filters blocked tabs again before sending new action requests', async () => {
+    vi.mocked(chrome.storage.local.get).mockImplementation((async (key: string) => key === PRIVACY_KEY ? {
+      [PRIVACY_KEY]: { onboardingComplete: true, blockedDomains: ['site2.example'] },
+    } : {}) as never);
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ explanation: 'No results.', used_tab_ids: [2] })));
+    vi.stubGlobal('fetch', fetch);
+    const result = await runExplain({ text: 'word', url: current.url!, action: 'find_in_tabs' }, current);
+    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toMatchObject({ action: 'find_in_tabs', other_tabs: [] });
+    expect(result).toMatchObject({ ok: true, sources: [] });
   });
 
   it('refuses when the tab has navigated away from the selection', async () => {
