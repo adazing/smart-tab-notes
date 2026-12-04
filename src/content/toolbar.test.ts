@@ -71,7 +71,7 @@ describe('toolbar selection and lifecycle', () => {
     document.dispatchEvent(new Event('pointerup'));
     vi.advanceTimersByTime(110);
     expect(panel().hidden).toBe(false);
-    expect(root().querySelectorAll('.actions button')).toHaveLength(3);
+    expect(root().querySelectorAll('.actions button')).toHaveLength(4);
     dispose = installSelectionToolbar(annotations, { requireUserGesture: false });
     expect(document.querySelectorAll('[data-smart-tab-notes]')).toHaveLength(1);
   });
@@ -123,7 +123,7 @@ describe('toolbar selection and lifecycle', () => {
 describe('toolbar actions', () => {
   it('offers Explain, Ask and Highlight: every saved note is a highlight', () => {
     select();
-    expect([...root().querySelectorAll('.actions button')].map(b => b.textContent)).toEqual(['Explain', 'Ask', 'Note']);
+    expect([...root().querySelectorAll('.actions button')].map(b => b.textContent)).toEqual(['Explain', 'Ask', 'Note', 'More']);
   });
 
   it('explains, shows the answer and its sources, then saves it as a highlight', async () => {
@@ -266,5 +266,42 @@ describe('positioning', () => {
   it('supports narrow and offset visual viewports', () => {
     expect(toolbarPosition(rectangle, 130, 40, { width: 150, height: 150, left: 20, top: 10 }))
       .toEqual({ left: 32, top: 52 });
+  });
+});
+
+describe('additional highlight actions', () => {
+  it.each([
+    ['Summarize', 'summarize'],
+    ['Define', 'define'],
+    ['Find in my tabs', 'find_in_tabs'],
+  ])('runs %s on the original selection', async (label, action) => {
+    select();
+    click('More');
+    expect(root().activeElement?.textContent).toBe('Summarize');
+    click(label);
+    expect(root().querySelector('[aria-busy=true]')).not.toBeNull();
+    expect(sendToBackground).toHaveBeenCalledWith('explain:run', expect.objectContaining({
+      text: 'Selected formatted text', action,
+    }));
+    await Promise.resolve();
+    expect(root().querySelector('.answer')?.textContent).toBe('It means X.');
+  });
+
+  it('submits the target language chosen in the translation form', async () => {
+    select(); click('More'); click('Translate');
+    const language = root().querySelector('select')!;
+    language.value = 'Spanish';
+    language.form!.requestSubmit();
+    expect(sendToBackground).toHaveBeenCalledWith('explain:run', expect.objectContaining({
+      action: 'translate', targetLanguage: 'Spanish', text: 'Selected formatted text',
+    }));
+    await Promise.resolve();
+    expect(root().querySelector('.answer')?.textContent).toBe('It means X.');
+  });
+
+  it('ignores repeat clicks while the current request is pending', () => {
+    vi.mocked(sendToBackground).mockReturnValue(new Promise(() => {}));
+    select(); click('Explain'); click('Explain');
+    expect(sendToBackground).toHaveBeenCalledTimes(1);
   });
 });

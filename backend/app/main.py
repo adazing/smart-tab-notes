@@ -50,17 +50,12 @@ async def explain(req: ExplainRequest) -> ExplainResponse:
     try:
         result = await run_in_threadpool(
             explain_graph.invoke,
-            {
-                "selected_text": req.selected_text,
-                "page_text": req.page_text,
-                "other_tabs": [t.model_dump() for t in req.other_tabs],
-                "question": req.question,
-            },
+            req.model_dump(),
         )
     except MissingAPIKeyError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
-        logger.exception("/explain failed")
+        logger.error("/explain failed (%s)", type(exc).__name__)
         raise HTTPException(status_code=502, detail="The explanation service failed. Try again.") from exc
     return ExplainResponse(explanation=result["explanation"], used_tab_ids=result["used_tab_ids"])
 

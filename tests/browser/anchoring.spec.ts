@@ -68,6 +68,12 @@ test.beforeAll(async () => {
     ignoreDefaultArgs: ['--disable-extensions', '--disable-component-extensions-with-background-pages'],
     args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
   });
+  const worker = await ourWorker();
+  await worker.evaluate(() => (globalThis as unknown as {
+    chrome: { storage: { local: { set: (items: object) => Promise<void> } } };
+  }).chrome.storage.local.set({
+    privacySettings: { blockedDomains: [], onboardingComplete: true },
+  }));
 });
 
 test.afterAll(async () => {

@@ -1,6 +1,6 @@
 import styles from './toolbar.css?inline';
 import { sendToBackground } from '../shared/messages';
-import type { ExplainSource } from '../shared/types';
+import { TRANSLATION_LANGUAGES, type ExplainRun, type ExplainSource, type TargetLanguage } from '../shared/types';
 import { captureSelection, toolbarPosition, type SelectionSnapshot } from './selection';
 import type { AnnotationLayer, SavedAnswer } from './annotationLayer';
 
@@ -67,6 +67,7 @@ export function installSelectionToolbar(annotations: AnnotationLayer, options: T
   let timer: number | undefined;
   /** Bumped whenever the detail area changes, so late replies for old content are dropped. */
   let request = 0;
+  let pendingRequest: number | undefined;
   /** performance.now() of the last trusted pointer or key event inside the toolbar. */
   let lastGesture = -Infinity;
   let frame = 0;
@@ -84,6 +85,7 @@ export function installSelectionToolbar(annotations: AnnotationLayer, options: T
 
   function closeDetail(restoreFocus = false): void {
     request++;
+    more.setAttribute('aria-expanded', 'false');
     detail.hidden = true;
     detail.replaceChildren();
     if (restoreFocus) actions.querySelector('button')?.focus();
@@ -174,24 +176,28 @@ export function installSelectionToolbar(annotations: AnnotationLayer, options: T
   }
 
   /** Explain the selection, or answer `question` about it, then offer to save. */
-  async function explain(selected: SelectionSnapshot, question?: string): Promise<void> {
+  async function explain(selected: SelectionSnapshot, options: Pick<ExplainRun, 'question' | 'action' | 'targetLanguage'> = {}): Promise<void> {
+    if (pendingRequest === request) return;
+    const { action, question } = options;
     closeDetail();
     const mine = request;
-    const loading = paragraph('status loading', question ? 'Answering…' : 'Explaining…', 'status');
+    pendingRequest = mine;
+    const loading = paragraph('status loading', question ? 'Answering…' : action ? 'Working…' : 'Explaining…', 'status');
     loading.setAttribute('aria-busy', 'true');
     const loadingRow = row();
     button('Cancel', () => closeDetail(true), loadingRow);
     showDetail(loading, loadingRow);
 
     const result = await sendToBackground('explain:run', {
-      text: selected.text, url: selected.url, ...(question ? { question } : {}),
+      text: selected.text, url: selected.url, ...options,
     });
+    if (pendingRequest === mine) pendingRequest = undefined;
     if (disposed || mine !== request || snapshot !== selected) return;
     if (!result.ok) { status(MESSAGING_UNAVAILABLE); return; }
     const answer = result.data;
     if (!answer.ok) {
       const actionsRow = row();
-      button('Try again', () => { if (userInitiated()) void explain(selected, question); }, actionsRow);
+      button('Try again', () => { if (userInitiated()) void explain(selected, options); }, actionsRow);
       button('Close', () => closeDetail(true), actionsRow);
       showDetail(paragraph('error', answer.error, 'alert'), actionsRow);
       return;
@@ -292,7 +298,7 @@ export function installSelectionToolbar(annotations: AnnotationLayer, options: T
       const value = input.value.trim();
       if (!value) { input.focus(); return; }
       if (!userInitiated()) return;
-      void explain(selected, value);
+      void explain(selected, { question: value });
     }, { signal });
     detail.append(form);
     position();
@@ -306,6 +312,61 @@ export function installSelectionToolbar(annotations: AnnotationLayer, options: T
     closeDetail();
     void persist(snapshot);
   }, actions);
+
+  function openTranslate(selected: SelectionSnapshot): void {
+    closeDetail();
+    const form = document.createElement('form');
+    const label = document.createElement('label');
+    label.htmlFor = 'smart-tab-notes-language';
+    label.textContent = 'Translate to';
+    const languages = document.createElement('select');
+    languages.id = label.htmlFor;
+    languages.required = true;
+    languages.append(new Option('Choose a language', ''));
+    for (const language of TRANSLATION_LANGUAGES) languages.append(new Option(language, language));
+    const actionsRow = row();
+    const submit = button('Translate', () => {}, actionsRow);
+    submit.type = 'submit';
+    submit.className = 'submit';
+    button('Cancel', () => closeDetail(true), actionsRow);
+    form.append(label, languages, actionsRow);
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const targetLanguage = languages.value as TargetLanguage;
+      if (userInitiated() && snapshot === selected && TRANSLATION_LANGUAGES.includes(targetLanguage)) {
+        void explain(selected, { action: 'translate', targetLanguage });
+      }
+    }, { signal });
+    showDetail(form);
+    languages.focus();
+  }
+
+  const more = button('More', () => {
+    if (!snapshot) return;
+    if (more.getAttribute('aria-expanded') === 'true') {
+      closeDetail(true);
+      return;
+    }
+    const selected = snapshot;
+    closeDetail();
+    const menu = row();
+    menu.setAttribute('role', 'group');
+    menu.setAttribute('aria-label', 'More text actions');
+    const summarize = button('Summarize', () => {
+      if (userInitiated()) void explain(selected, { action: 'summarize' });
+    }, menu);
+    button('Define', () => {
+      if (userInitiated()) void explain(selected, { action: 'define' });
+    }, menu);
+    button('Translate', () => { if (userInitiated()) openTranslate(selected); }, menu);
+    button('Find in my tabs', () => {
+      if (userInitiated()) void explain(selected, { action: 'find_in_tabs' });
+    }, menu);
+    more.setAttribute('aria-expanded', 'true');
+    showDetail(menu);
+    summarize.focus();
+  }, actions);
+  more.setAttribute('aria-expanded', 'false');
 
   // Preserve the page selection when clicking buttons, while allowing editor focus.
   root.addEventListener('mousedown', event => {
