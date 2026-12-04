@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 # Size caps keep a buggy or hostile client from sending enormous prompts. Text
@@ -12,13 +12,34 @@ class TabInput(BaseModel):
     text: str = Field(default="", max_length=300_000)
 
 
+HighlightAction = Literal["explain", "summarize", "define", "translate", "find_in_tabs"]
+TargetLanguage = Literal["Arabic", "Chinese (Simplified)", "English", "French", "German", "Hindi", "Japanese", "Portuguese", "Spanish"]
+
+
 class ExplainRequest(BaseModel):
+    action: HighlightAction = "explain"
+    target_language: TargetLanguage | None = None
     selected_text: str = Field(min_length=1, max_length=20_000)
     page_text: str = Field(default="", max_length=1_000_000)
     other_tabs: list[TabInput] = Field(default_factory=list, max_length=20)
     # The reader's own question about the selection (the toolbar's Ask). When
     # missing or blank, the selection is explained.
     question: str | None = Field(default=None, max_length=2_000)
+
+    @field_validator("selected_text")
+    @classmethod
+    def reject_blank_selection(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Select some text first.")
+        return value
+
+    @model_validator(mode="after")
+    def validate_action_fields(self):
+        if (self.action == "translate") != (self.target_language is not None):
+            raise ValueError("A target language is required only for Translate.")
+        if self.question and self.action != "explain":
+            raise ValueError("Questions are only supported by Explain.")
+        return self
 
     @field_validator("question")
     @classmethod

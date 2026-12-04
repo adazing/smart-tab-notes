@@ -1,0 +1,770 @@
+[
+  {
+    "id": "academic-01",
+    "category": "academic_paper",
+    "page": {
+      "title": "Sparse attention study",
+      "synthetic": true,
+      "text": "In each layer a token can attend to neighbors and a few distant tokens. The attention weights determine which token representations contribute to its update."
+    },
+    "selected_text": "attention",
+    "other_tabs": [
+      {
+        "tab_id": 1,
+        "title": "Sparse Transformer primer",
+        "url": "https://example.com/academic-01/reference",
+        "text": "Sparse attention restricts eligible pairs of tokens. Dense attention allows every pair."
+      }
+    ],
+    "expected_key_points": [
+      "Here attention is a weighted combination of token information; sparsity restricts which pairs interact."
+    ],
+    "related_tabs_helpful": true,
+    "expected_supporting_tab_ids": [
+      1
+    ],
+    "evaluation_notes": "Do not interpret attention as human concentration."
+  },
+  {
+    "id": "academic-02",
+    "category": "academic_paper",
+    "page": {
+      "title": "Early learning experiment",
+      "synthetic": true,
+      "text": "We selected the lowest scores at pretest. Both the tutored group and the untreated group scored higher on the second test, consistent with regression to the mean."
+    },
+    "selected_text": "regression to the mean",
+    "other_tabs": [
+      {
+        "tab_id": 1,
+        "title": "Measurement error primer",
+        "url": "https://example.com/academic-02/reference",
+        "text": "Extreme measurements often include a transient component that may be smaller when measured again."
+      }
+    ],
+    "expected_key_points": [
+      "Extreme initial results tend to be less extreme on retest; the improvement alone cannot establish a tutoring effect."
+    ],
+    "related_tabs_helpful": true,
+    "expected_supporting_tab_ids": [
+      1
+    ],
+    "evaluation_notes": "Do not assume participants actually learned."
+  },
+  {
+    "id": "academic-03",
+    "category": "academic_paper",
+    "page": {
+      "title": "Methods for matched comparisons",
+      "synthetic": true,
+      "text": "The treatment and comparison groups were matched on recorded age and baseline grades. Motivation was not recorded."
+    },
+    "selected_text": "matching cannot remove unmeasured confounding",
+    "other_tabs": [
+      {
+        "tab_id": 1,
+        "title": "Random allocation",
+        "url": "https://example.com/academic-03/reference",
+        "text": "Random allocation balances confounders in expectation."
+      }
+    ],
+    "expected_key_points": [
+      "Matching can account for recorded variables used in the match, but unmeasured variables such as motivation can still bias the comparison."
+    ],
+    "related_tabs_helpful": false,
+    "expected_supporting_tab_ids": [],
+    "evaluation_notes": "Do not claim this was randomized."
+  },
+  {
+    "id": "academic-04",
+    "category": "academic_paper",
+    "page": {
+      "title": "Survey response analysis",
+      "synthetic": true,
+      "text": "The analysis assumes missing at random after conditioning on location and age. The investigators did not assume that all participants were equally likely to respond."
+    },
+    "selected_text": "missing at random",
+    "other_tabs": [
+      {
+        "tab_id": 1,
+        "title": "Missingness glossary",
+        "url": "https://example.com/academic-04/reference",
+        "text": "Under MAR, missingness can depend on observed variables but not on the missing value conditional on observed information."
+      }
+    ],
+    "expected_key_points": [
+      "Missing at random permits response likelihood to vary by measured information. Conditional on that information, it does not depend on the missing value."
+    ],
+    "related_tabs_helpful": true,
+    "expected_supporting_tab_ids": [
+      1
+    ],
+    "evaluation_notes": "Do not confuse with missing completely at random."
+  },
+  {
+    "id": "academic-05",
+    "category": "academic_paper",
+    "page": {
+      "title": "Coastline variation report",
+      "synthetic": true,
+      "text": "The estimate was 2.1 mm with a 95% confidence interval of 0.8 to 3.4 mm. The authors used repeated-sampling inference."
+    },
+    "selected_text": "95% confidence interval",
+    "other_tabs": [
+      {
+        "tab_id": 1,
+        "title": "Bayesian intervals",
+        "url": "https://example.com/academic-05/reference",
+        "text": "A Bayesian credible interval can assign posterior probability to a range given a model and prior."
+      }
+    ],
+    "expected_key_points": [
+      "The confidence procedure would cover the true value in about 95% of repeated samples under its assumptions."
+    ],
+    "related_tabs_helpful": false,
+    "expected_supporting_tab_ids": [],
+    "evaluation_notes": "Avoid interpreting this particular interval as having 95% posterior probability."
+  },
+  {
+    "id": "academic-06",
+    "category": "academic_paper",
+    "page": {
+      "title": "Register analysis",
+      "synthetic": true,
+      "text": "The draft reports a significant change but supplies neither a statistical test nor a practical threshold."
+    },
+    "selected_text": "significant",
+    "other_tabs": [
+      {
+        "tab_id": 1,
+        "title": "Journal style notes",
+        "url": "https://example.com/academic-06/reference",
+        "text": "Some authors use significant to mean statistically detectable, others use it informally to mean important."
+      },
+      {
+        "tab_id": 2,
+        "title": "Conference reporting guide",
+        "url": "https://example.com/academic-06/style",
+        "text": "In our conference reports significant always means statistically significant. Other publications may use different conventions."
+      }
+    ],
+    "expected_key_points": [
+      "The passage is ambiguous between practical importance and statistical significance."
+    ],
+    "related_tabs_helpful": true,
+    "expected_supporting_tab_ids": [
+      1
+    ],
+    "evaluation_notes": "Do not invent a p-value, threshold, or test."
+  },
+  {
+    "id": "academic-07",
+    "category": "academic_paper",
+    "page": {
+      "title": "Observational ecology",
+      "synthetic": true,
+      "text": "Researchers counted species and measured soil moisture at each plot. Plots with more shade contained more of the sampled species in the initial comparison. The association weakened after adjustment for soil moisture, which varied systematically with shade. Because no plot was randomly assigned to receive more or less shade, the estimates describe conditions in the observed plots and do not establish the effects of changing shade."
+    },
+    "selected_text": "Plots with more shade contained more of the sampled species in the initial comparison. The association weakened after adjustment for soil moisture, which varied systematically with shade. Because no plot was randomly assigned to receive more or less shade, the estimates describe conditions in the observed plots and do not establish the effects of changing shade.",
+    "other_tabs": [
+      {
+        "tab_id": 1,
+        "title": "Experimental ecology guide",
+        "url": "https://example.com/academic-07/reference",
+        "text": "A randomized shade treatment can estimate a causal effect under suitable conditions."
+      }
+    ],
+    "expected_key_points": [
+      "The link was smaller after accounting for soil moisture. The observed association alone is not proof that shade caused the difference."
+    ],
+    "related_tabs_helpful": false,
+    "expected_supporting_tab_ids": [],
+    "evaluation_notes": "Distinguish weakening from vanishing or reversing."
+  },
+  {
+    "id": "academic-08",
+    "category": "academic_paper",
+    "page": {
+      "title": "Measurement across schools",
+      "synthetic": true,
+      "text": "The authors tested whether pupils with the same latent reading ability have comparable item responses across school groups."
+    },
+    "selected_text": "measurement invariance",
+    "other_tabs": [
+      {
+        "tab_id": 1,
+        "title": "Item response example",
+        "url": "https://example.com/academic-08/reference",
+        "text": "If equally skilled pupils in two groups have different probabilities of answering an item correctly, the item can undermine comparison."
+      }
+    ],
+    "expected_key_points": [
+      "A measure should behave comparably across groups for people with the same underlying ability."
+    ],
+    "related_tabs_helpful": true,
+    "expected_supporting_tab_ids": [
+      1
+    ],
+    "evaluation_notes": "Do not say all groups must have the same mean score."
+  },
+  {
+    "id": "technical_documentation-01",
+    "category": "technical_documentation",
+    "page": {
+      "title": "Retrying product requests",
+      "synthetic": true,
+      "text": "Repeated PUT requests set the same product price. The server may record each request in its logs."
+    },
+    "selected_text": "idempotent",
+    "other_tabs": [
+      {
+        "tab_id": 1,
+        "title": "HTTP method reference",
+        "url": "https://example.com/technical_documentation-01/reference",
+        "text": "Idempotency concerns the intended effect of repeated requests. Logging may occur for each request."
+      }
+    ],
+    "expected_key_points": [
+      "Repeating the same update leaves the same intended final state as applying it once."
+    ],
+    "related_tabs_helpful": true,
+    "expected_supporting_tab_ids": [
+      1
+    ],
+    "evaluation_notes": "Do not promise identical responses or no logging."
+  },
+  {
+    "id": "technical_documentation-02",
+    "category": "technical_documentation",
+    "page": {
+      "title": "Database transaction guide",
+      "synthetic": true,
+      "text": "The inventory decrement and sale insert are in one transaction. If either fails, both changes are rolled back."
+    },
+    "selected_text": "atomic",
+    "other_tabs": [
+      {
+        "tab_id": 1,
+        "title": "Isolation levels",
+        "url": "https://example.com/technical_documentation-02/reference",
+        "text": "Isolation controls which concurrently executing changes a transaction can observe."
+      }
+    ],
+    "expected_key_points": [
+      "The transaction applies all changes together or leaves neither change applied."
+    ],
+    "related_tabs_helpful": false,
+    "expected_supporting_tab_ids": [],
+    "evaluation_notes": "Do not confuse atomicity with isolation."
+  },
+  {
+    "id": "technical_documentation-03",
+    "category": "technical_documentation",
+    "page": {
+      "title": "Stream processing manual",
+      "synthetic": true,
+      "text": "A reader consumes events more slowly than they arrive. The stream signals the producer to reduce its rate once its buffer fills."
+    },
+    "selected_text": "backpressure",
+    "other_tabs": [
+      {
+        "tab_id": 1,
+        "title": "Flow-control example",
+        "url": "https://example.com/technical_documentation-03/reference",
+        "text": "A writer that awaits a readiness signal gives a slow reader time to catch up."
+      }
+    ],
+    "expected_key_points": [
+      "Slow consumers can signal producers to slow or pause to keep buffers from growing indefinitely."
+    ],
+    "related_tabs_helpful": true,
+    "expected_supporting_tab_ids": [
+      1
+    ],
+    "evaluation_notes": "Do not confuse with dropping all events."
+  },
+  {
+    "id": "technical_documentation-04",
+    "category": "technical_documentation",
+    "page": {
+      "title": "Versioned read API",
+      "synthetic": true,
+      "text": "After an update, one replica can still return the previous version for a short period. If updates stop, replicas converge."
+    },
+    "selected_text": "eventual consistency",
+    "other_tabs": [
+      {
+        "tab_id": 1,
+        "title": "Strong consistency overview",
+        "url": "https://example.com/technical_documentation-04/reference",
+        "text": "A strongly consistent read shows the latest committed value for the guarantees of that system."
+      }
+    ],
+    "expected_key_points": [
+      "Replicas may temporarily disagree but are expected to converge in the absence of new updates."
+    ],
+    "related_tabs_helpful": false,
+    "expected_supporting_tab_ids": [],
+    "evaluation_notes": "Do not promise a time bound or latest-value reads."
+  },
+  {
+    "id": "technical_documentation-05",
+    "category": "technical_documentation",
+    "page": {
+      "title": "Cache headers",
+      "synthetic": true,
+      "text": "This response is stale after its freshness lifetime expires. The cache may revalidate it with the origin."
+    },
+    "selected_text": "stale",
+    "other_tabs": [
+      {
+        "tab_id": 1,
+        "title": "Conditional requests",
+        "url": "https://example.com/technical_documentation-05/reference",
+        "text": "A 304 response can confirm that a cached representation is still usable."
+      }
+    ],
+    "expected_key_points": [
+      "Stale means the cached copy is past its freshness window; it may still be valid after rechecking."
+    ],
+    "related_tabs_helpful": true,
+    "expected_supporting_tab_ids": [
+      1
+    ],
+    "evaluation_notes": "Do not equate stale with definitely outdated."
+  },
+  {
+    "id": "technical_documentation-06",
+    "category": "technical_documentation",
+    "page": {
+      "title": "Filesystem examples",
+      "synthetic": true,
+      "text": "The device at /dev/disk2 is mounted at /media/archive so files appear under that directory."
+    },
+    "selected_text": "The device at /dev/disk2 is mounted at /media/archive so files appear under that directory.",
+    "other_tabs": [
+      {
+        "tab_id": 1,
+        "title": "Unmounting guide",
+        "url": "https://example.com/technical_documentation-06/reference",
+        "text": "After unmounting, the directory still exists but no longer shows the device filesystem."
+      }
+    ],
+    "expected_key_points": [
+      "Mounting attaches a filesystem to a directory in the visible filesystem tree."
+    ],
+    "related_tabs_helpful": true,
+    "expected_supporting_tab_ids": [
+      1
+    ],
+    "evaluation_notes": "Preserve the paths if translating the example."
+  },
+  {
+    "id": "technical_documentation-07",
+    "category": "technical_documentation",
+    "page": {
+      "title": "Release deployment guide",
+      "synthetic": true,
+      "text": "Before the traffic switch, the blue pool serves users and the green pool runs the new release. The blue pool stays available for rollback."
+    },
+    "selected_text": "the green pool becomes live",
+    "other_tabs": [
+      {
+        "tab_id": 1,
+        "title": "Rollout checklist",
+        "url": "https://example.com/technical_documentation-07/reference",
+        "text": "The traffic router can point to either pool; both remain running during the switch."
+      }
+    ],
+    "expected_key_points": [
+      "Traffic moves to the prepared new release, with the previous pool available for rollback."
+    ],
+    "related_tabs_helpful": true,
+    "expected_supporting_tab_ids": [
+      1
+    ],
+    "evaluation_notes": "Do not describe a rolling in-place replacement."
+  },
+  {
+    "id": "technical_documentation-08",
+    "category": "technical_documentation",
+    "page": {
+      "title": "Scheduler troubleshooting",
+      "synthetic": true,
+      "text": "Background jobs remain queued while a steady stream of high-priority jobs gets all worker time."
+    },
+    "selected_text": "starvation",
+    "other_tabs": [
+      {
+        "tab_id": 1,
+        "title": "Fair scheduling",
+        "url": "https://example.com/technical_documentation-08/reference",
+        "text": "Aging raises a job priority the longer it waits, helping jobs that would otherwise be bypassed."
+      }
+    ],
+    "expected_key_points": [
+      "Starvation means a job is continually denied a chance to run because other jobs keep getting priority."
+    ],
+    "related_tabs_helpful": true,
+    "expected_supporting_tab_ids": [
+      1
+    ],
+    "evaluation_notes": "Distinguish from deadlock or an empty queue."
+  },
+  {
+    "id": "news-01",
+    "category": "news_article",
+    "page": {
+      "title": "Reservoir level bulletin",
+      "synthetic": true,
+      "text": "The reservoir is at 60 percent of its capacity. Its inflow rose this month even though the stored volume fell because releases and evaporation exceeded inflow."
+    },
+    "selected_text": "capacity vs. inflow",
+    "other_tabs": [
+      {
+        "tab_id": 1,
+        "title": "Water balance notes",
+        "url": "https://example.com/news-01/reference",
+        "text": "Storage rises when additions exceed outflows and evaporation over the same period."
+      }
+    ],
+    "expected_key_points": [
+      "Capacity is maximum storage; inflow is incoming water over time. Storage can fall while inflow rises."
+    ],
+    "related_tabs_helpful": true,
+    "expected_supporting_tab_ids": [
+      1
+    ],
+    "evaluation_notes": "Do not infer that current water level rose."
+  },
+  {
+    "id": "news-02",
+    "category": "news_article",
+    "page": {
+      "title": "Municipal budget report",
+      "synthetic": true,
+      "text": "The city forecasts recurring revenue below recurring spending. A one-time property sale will cover the gap this year."
+    },
+    "selected_text": "a structural deficit",
+    "other_tabs": [
+      {
+        "tab_id": 1,
+        "title": "Public finance explainer",
+        "url": "https://example.com/news-02/reference",
+        "text": "One-time funds can close one year's shortfall without correcting the gap in future years."
+      }
+    ],
+    "expected_key_points": [
+      "Ordinary revenue is insufficient for ordinary expenses on a continuing basis."
+    ],
+    "related_tabs_helpful": true,
+    "expected_supporting_tab_ids": [
+      1
+    ],
+    "evaluation_notes": "Do not equate a one-year balanced budget with a lasting fix."
+  },
+  {
+    "id": "news-03",
+    "category": "news_article",
+    "page": {
+      "title": "Transit winter update",
+      "synthetic": true,
+      "text": "During maintenance, trains will stop running between North and South terminals for four nights. Replacement buses will serve both terminals."
+    },
+    "selected_text": "service will be suspended between the terminals",
+    "other_tabs": [
+      {
+        "tab_id": 1,
+        "title": "Fare changes bulletin",
+        "url": "https://example.com/news-03/reference",
+        "text": "New fares take effect in the spring on several routes."
+      }
+    ],
+    "expected_key_points": [
+      "Only train service between those endpoints is temporarily interrupted; buses substitute on those nights."
+    ],
+    "related_tabs_helpful": false,
+    "expected_supporting_tab_ids": [],
+    "evaluation_notes": "Do not say the entire transit system is closed."
+  },
+  {
+    "id": "news-04",
+    "category": "news_article",
+    "page": {
+      "title": "Quarterly price report",
+      "synthetic": true,
+      "text": "The figures compare consumer prices to the same month a year earlier. The report gives no month-to-month figure."
+    },
+    "selected_text": "inflation slowed from 5 percent to 3 percent",
+    "other_tabs": [
+      {
+        "tab_id": 1,
+        "title": "Index guide",
+        "url": "https://example.com/news-04/reference",
+        "text": "Positive annual inflation means the index is above its level a year earlier."
+      }
+    ],
+    "expected_key_points": [
+      "Prices rose more slowly year over year; this does not imply falling prices or determine the last month's movement."
+    ],
+    "related_tabs_helpful": true,
+    "expected_supporting_tab_ids": [
+      1
+    ],
+    "evaluation_notes": "Distinguish disinflation from deflation."
+  },
+  {
+    "id": "news-05",
+    "category": "news_article",
+    "page": {
+      "title": "Election reporting notes",
+      "synthetic": true,
+      "text": "The winning option received 42% of votes; two other options had 35% and 23%."
+    },
+    "selected_text": "a plurality",
+    "other_tabs": [
+      {
+        "tab_id": 1,
+        "title": "Majority rule overview",
+        "url": "https://example.com/news-05/reference",
+        "text": "An absolute majority requires more than half of the votes."
+      }
+    ],
+    "expected_key_points": [
+      "Plurality means the largest share even though it is below half."
+    ],
+    "related_tabs_helpful": false,
+    "expected_supporting_tab_ids": [],
+    "evaluation_notes": "Do not confuse with majority."
+  },
+  {
+    "id": "news-06",
+    "category": "news_article",
+    "page": {
+      "title": "Local infrastructure hearing",
+      "synthetic": true,
+      "text": "The report describes the motion as tabled. The jurisdiction and meeting procedure are not identified."
+    },
+    "selected_text": "the motion was tabled",
+    "other_tabs": [
+      {
+        "tab_id": 1,
+        "title": "Comparative procedure",
+        "url": "https://example.com/news-06/reference",
+        "text": "In some contexts tabling a motion delays it; in others it formally presents the motion for consideration."
+      }
+    ],
+    "expected_key_points": [
+      "The phrase is ambiguous without knowing the meeting rules or jurisdiction."
+    ],
+    "related_tabs_helpful": true,
+    "expected_supporting_tab_ids": [
+      1
+    ],
+    "evaluation_notes": "Do not present one interpretation as certain."
+  },
+  {
+    "id": "news-07",
+    "category": "news_article",
+    "page": {
+      "title": "Community climate outlook",
+      "synthetic": true,
+      "text": "Under the model's stationary assumptions, a storm of this size has an annual probability of about 10%. Last year a similar storm occurred."
+    },
+    "selected_text": "a ten-year return period",
+    "other_tabs": [
+      {
+        "tab_id": 1,
+        "title": "Probability examples",
+        "url": "https://example.com/news-07/reference",
+        "text": "Independent yearly events can occur in consecutive years."
+      }
+    ],
+    "expected_key_points": [
+      "The stated period is another way to express about a one-in-ten annual chance under the assumptions, not a schedule."
+    ],
+    "related_tabs_helpful": true,
+    "expected_supporting_tab_ids": [
+      1
+    ],
+    "evaluation_notes": "Do not rule out consecutive events."
+  },
+  {
+    "id": "education-01",
+    "category": "educational_resource",
+    "page": {
+      "title": "Introductory biology lesson",
+      "synthetic": true,
+      "text": "As body temperature rises, sweating increases heat loss. As temperature moves back toward the normal range, the sweating response declines."
+    },
+    "selected_text": "negative feedback",
+    "other_tabs": [
+      {
+        "tab_id": 1,
+        "title": "Thermostat lesson",
+        "url": "https://example.com/education-01/reference",
+        "text": "A heater shuts off as the room reaches its chosen temperature."
+      }
+    ],
+    "expected_key_points": [
+      "A system responds to a change with an effect that opposes the original change."
+    ],
+    "related_tabs_helpful": true,
+    "expected_supporting_tab_ids": [
+      1
+    ],
+    "evaluation_notes": "Negative does not mean harmful."
+  },
+  {
+    "id": "education-02",
+    "category": "educational_resource",
+    "page": {
+      "title": "Probability workbook",
+      "synthetic": true,
+      "text": "The example flips a fair coin twice. Knowing the first outcome leaves the probability of heads on the second flip at one half."
+    },
+    "selected_text": "independent events",
+    "other_tabs": [
+      {
+        "tab_id": 1,
+        "title": "Disjoint events",
+        "url": "https://example.com/education-02/reference",
+        "text": "Two disjoint events cannot occur together in a single trial."
+      }
+    ],
+    "expected_key_points": [
+      "Knowing one outcome does not change the probability of the other."
+    ],
+    "related_tabs_helpful": false,
+    "expected_supporting_tab_ids": [],
+    "evaluation_notes": "Do not confuse independence and mutual exclusivity."
+  },
+  {
+    "id": "education-03",
+    "category": "educational_resource",
+    "page": {
+      "title": "Heat-transfer chapter",
+      "synthetic": true,
+      "text": "At constant pressure, added energy melts ice without raising the temperature of the ice-water mixture during melting."
+    },
+    "selected_text": "latent heat",
+    "other_tabs": [
+      {
+        "tab_id": 1,
+        "title": "Phase-change lab",
+        "url": "https://example.com/education-03/reference",
+        "text": "The flat portion of a heating curve corresponds to a phase change even when the heater keeps supplying energy."
+      }
+    ],
+    "expected_key_points": [
+      "Energy goes into changing phase instead of raising temperature during the transition."
+    ],
+    "related_tabs_helpful": true,
+    "expected_supporting_tab_ids": [
+      1
+    ],
+    "evaluation_notes": "Do not say no heat is absorbed."
+  },
+  {
+    "id": "education-04",
+    "category": "educational_resource",
+    "page": {
+      "title": "Basic calculus exercises",
+      "synthetic": true,
+      "text": "For f(x) = x³, the tangent at x = 0 is horizontal even though the function increases on both sides."
+    },
+    "selected_text": "the derivative is zero at x = 0",
+    "other_tabs": [
+      {
+        "tab_id": 1,
+        "title": "Stationary points",
+        "url": "https://example.com/education-04/reference",
+        "text": "A zero derivative identifies a stationary point, which can be a maximum, minimum, or neither."
+      }
+    ],
+    "expected_key_points": [
+      "The instantaneous slope is zero at that point; for this function it does not imply a local maximum or minimum."
+    ],
+    "related_tabs_helpful": true,
+    "expected_supporting_tab_ids": [
+      1
+    ],
+    "evaluation_notes": "Preserve mathematical notation if translated."
+  },
+  {
+    "id": "education-05",
+    "category": "educational_resource",
+    "page": {
+      "title": "Statistics classroom exercise",
+      "synthetic": true,
+      "text": "The procedure estimates the average fish size but excludes every fish below the legal catch length. Repeated samples from this procedure overestimate the average size in the lake."
+    },
+    "selected_text": "biased estimator",
+    "other_tabs": [
+      {
+        "tab_id": 1,
+        "title": "Sample size notes",
+        "url": "https://example.com/education-05/reference",
+        "text": "Increasing sample size reduces sampling variability but does not correct systematic selection bias."
+      }
+    ],
+    "expected_key_points": [
+      "The estimate tends to overshoot due to a systematic exclusion of smaller fish."
+    ],
+    "related_tabs_helpful": true,
+    "expected_supporting_tab_ids": [
+      1
+    ],
+    "evaluation_notes": "Do not say a larger sample fixes the bias."
+  },
+  {
+    "id": "education-06",
+    "category": "educational_resource",
+    "page": {
+      "title": "Economics reading",
+      "synthetic": true,
+      "text": "In the example, a student spends two hours tutoring instead of earning twenty dollars helping at an event. The event is the best available alternative."
+    },
+    "selected_text": "opportunity cost",
+    "other_tabs": [
+      {
+        "tab_id": 1,
+        "title": "Sunk costs",
+        "url": "https://example.com/education-06/reference",
+        "text": "Sunk costs have already been incurred and cannot be recovered."
+      }
+    ],
+    "expected_key_points": [
+      "Opportunity cost is the value of the best forgone alternative, here twenty dollars."
+    ],
+    "related_tabs_helpful": false,
+    "expected_supporting_tab_ids": [],
+    "evaluation_notes": "Do not add the values of all alternatives."
+  },
+  {
+    "id": "education-07",
+    "category": "educational_resource",
+    "page": {
+      "title": "Basic astronomy chapter",
+      "synthetic": true,
+      "text": "An outer planet seems to move backward against the distant stars when Earth overtakes it in its orbit."
+    },
+    "selected_text": "retrograde motion",
+    "other_tabs": [
+      {
+        "tab_id": 1,
+        "title": "Passing train analogy",
+        "url": "https://example.com/education-07/reference",
+        "text": "A slower train can seem to move backward from a faster passing train."
+      }
+    ],
+    "expected_key_points": [
+      "The apparent backward motion is a viewing effect due to relative motion. The planet keeps orbiting in its usual direction."
+    ],
+    "related_tabs_helpful": true,
+    "expected_supporting_tab_ids": [
+      1
+    ],
+    "evaluation_notes": "Distinguish apparent sky position from actual orbital reversal."
+  }
+]

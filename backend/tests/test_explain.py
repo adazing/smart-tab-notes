@@ -90,3 +90,63 @@ def test_a_missing_or_blank_question_explains_the_selection(monkeypatch, questio
 
 def test_question_over_the_limit_is_rejected():
     assert client.post("/explain", json={"selected_text": "x", "question": "q" * 2_001}).status_code == 422
+
+
+@pytest.mark.parametrize(("action", "language", "instruction"), [
+    ("explain", None, "Explain the highlighted text"),
+    ("summarize", None, "Condense the selected passage"),
+    ("define", None, "Define the selected word"),
+    ("translate", "Spanish", "Translate only the selection into Spanish"),
+    ("find_in_tabs", None, "Find information about the selection"),
+])
+def test_highlight_actions_route_through_the_same_graph(monkeypatch, action, language, instruction):
+    def fake_llm(messages):
+        assert instruction in messages[0].content
+        return "An answer [tab:7] [tab:123]."
+
+    monkeypatch.setattr(explain_agent, "call_llm", fake_llm)
+    result = client.post("/explain", json={
+        "selected_text": "term", "action": action, "target_language": language,
+        "other_tabs": [{"tab_id": 7, "text": "Relevant term."}],
+    })
+    assert result.status_code == 200
+    assert result.json() == {"explanation": "An answer.", "used_tab_ids": [7]}
+
+
+@pytest.mark.parametrize("fields", [
+    {"action": "unknown"},
+    {"action": "translate"},
+    {"action": "translate", "target_language": "Unsupported"},
+    {"action": "define", "target_language": "Spanish"},
+    {"action": "summarize", "question": "Why?"},
+    {"selected_text": "   "},
+])
+def test_action_validation(fields):
+    assert client.post("/explain", json={"selected_text": "text", **fields}).status_code == 422
+
+
+def test_find_with_no_tabs_skips_the_model(monkeypatch):
+    def unexpected_call(messages):
+        pytest.fail("Find with no usable tabs should not call the model")
+
+    monkeypatch.setattr(explain_agent, "call_llm", unexpected_call)
+    result = client.post("/explain", json={"action": "find_in_tabs", "selected_text": "term"})
+    assert result.json() == {"explanation": explain_agent.NO_RELEVANT_TABS, "used_tab_ids": []}
+
+
+def test_find_requires_a_valid_source(monkeypatch):
+    monkeypatch.setattr(explain_agent, "call_llm", lambda _: "I found it [tab:123].")
+    result = client.post("/explain", json={
+        "action": "find_in_tabs", "selected_text": "term",
+        "other_tabs": [{"tab_id": 7, "text": "Irrelevant content."}],
+    })
+    assert result.json() == {"explanation": explain_agent.NO_RELEVANT_TABS, "used_tab_ids": []}
+
+
+def test_prompt_versions_and_production_default():
+    default, user = explain_agent.build_messages({"selected_text": "term"})
+    baseline, _ = explain_agent.build_messages({"selected_text": "term", "prompt_version": "v1"})
+    candidate, candidate_user = explain_agent.build_messages({"selected_text": "term", "prompt_version": "v2"})
+    assert default.content == baseline.content == explain_agent.SYSTEM_PROMPT
+    assert candidate.content != baseline.content
+    assert user.content == candidate_user.content

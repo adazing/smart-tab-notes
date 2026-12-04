@@ -1,3 +1,5 @@
+import { canReadUrl } from './privacy';
+import type { PrivacySettings } from './privacy';
 /**
  * The message bus.
  *
@@ -46,6 +48,12 @@ export type Endpoint = 'background' | 'sidepanel' | 'content';
  * Naming: `area:verb`, lower camel after the colon.
  */
 export interface MessageContracts {
+  'privacy:update': {
+    request: { action: 'add' | 'remove' | 'complete'; domain?: string };
+    response: PrivacySettings;
+  };
+  'data:cleared': { request: { url?: string }; response: Ack };
+
   /**
    * Toolbar Explain and Ask. The worker reads the sender's tab and other tabs
    * in its window (getTabContext), calls POST /explain and replies with the
@@ -307,6 +315,9 @@ async function dispatch<K extends MessageKind>(
   tabId?: number,
 ): Promise<SendResult<ResponseOf<K>>> {
   try {
+    const url = message.kind === 'explain:run' ? (message.payload as ExplainRun).url :
+      message.kind === 'page:selectionChanged' ? (message.payload as { selection: SelectionInfo | null }).selection?.url : undefined;
+    if (url && !await canReadUrl(url)) return { ok: false, error: 'Reading is disabled for this page.' };
     const response =
       tabId === undefined
         ? await chrome.runtime.sendMessage(message)

@@ -5,11 +5,12 @@
  */
 
 /** The three top-level views in the side panel. */
-export type SidePanelView = 'chat' | 'page' | 'library';
+export type SidePanelView = 'chat' | 'page' | 'library' | 'settings';
 
-export const SIDE_PANEL_VIEWS: readonly SidePanelView[] = ['chat', 'page', 'library'] as const;
+export const SIDE_PANEL_VIEWS: readonly SidePanelView[] = ['chat', 'page', 'library', 'settings'] as const;
 
 export const SIDE_PANEL_VIEW_LABELS: Record<SidePanelView, string> = {
+  settings: 'Settings',
   chat: 'Chat',
   page: 'Notes',
   library: 'Library',
@@ -152,8 +153,18 @@ export type Empty = Record<string, never>;
  * Explain and Ask (toolbar -> background)
  * ------------------------------------------------------------------ */
 
+export const HIGHLIGHT_ACTIONS = ['explain', 'summarize', 'define', 'translate', 'find_in_tabs'] as const;
+export type HighlightAction = typeof HIGHLIGHT_ACTIONS[number];
+export const TRANSLATION_LANGUAGES = [
+  'Arabic', 'Chinese (Simplified)', 'English', 'French', 'German',
+  'Hindi', 'Japanese', 'Portuguese', 'Spanish',
+] as const;
+export type TargetLanguage = typeof TRANSLATION_LANGUAGES[number];
+
 /** Explain the selection, or answer `question` about it, for the sender's tab. */
 export interface ExplainRun {
+  action?: HighlightAction;
+  targetLanguage?: TargetLanguage;
   text: string;
   /** The page the text was selected on. The worker refuses if the tab has moved on. */
   url: string;

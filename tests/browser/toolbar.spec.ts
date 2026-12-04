@@ -1,3 +1,4 @@
+/// <reference types="chrome" />
 import { chromium, expect, test, type BrowserContext, type Page, type Worker } from '@playwright/test';
 import { resolve } from 'node:path';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -38,6 +39,12 @@ test.beforeAll(async () => {
   // Point the extension at the mock instead of http://localhost:8000.
   type Storage = { chrome: { storage: { local: { set: (items: object) => Promise<void> } } } };
   await worker.evaluate(url => (globalThis as unknown as Storage).chrome.storage.local.set({ apiBaseUrl: url }), backend.url);
+  const panel = await context.newPage();
+  await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+  await expect(panel.getByRole('heading', { name: 'Your privacy controls' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(panel.getByRole('navigation')).toBeVisible();
+  await panel.close();
 });
 test.afterAll(async () => {
   await context?.close();
@@ -83,10 +90,10 @@ test('actual extension: actions, selection snapshots, isolation, edges, and dism
   await select(page, '#text');
   const panel = page.locator('#smart-tab-notes-selection-toolbar .panel');
   const before = await page.locator('#text').innerHTML();
-  for (const name of ['Explain', 'Ask', 'Note']) {
+  for (const name of ['Explain', 'Ask', 'Note', 'More']) {
     await expect(panel.getByRole('button', { name, exact: true })).toBeVisible();
   }
-  await expect(panel.locator('.actions button')).toHaveCount(3);
+  await expect(panel.locator('.actions button')).toHaveCount(4);
   await panel.getByRole('button', { name: 'Explain', exact: true }).click();
   await expect(panel.getByRole('status')).toContainText('Explaining');
   await expect(panel.locator('.answer')).toContainText('Mock explanation of "Selected format');
@@ -282,3 +289,90 @@ for (const [name, url, selector] of websites) {
     } finally { await page.close(); }
   });
 }
+
+
+test('settings persist, block extraction and dismiss an open toolbar', async () => {
+  const page = await context.newPage();
+  await page.route('https://privacy.test/**', route => route.fulfill({ contentType: 'text/html', body: '<p id="text">A private passage to explain.</p>' }));
+  await page.goto('https://privacy.test/');
+  await select(page, '#text');
+  const id = extensionId;
+  const panel = await context.newPage();
+  await panel.goto(`chrome-extension://${id}/sidepanel.html`);
+  await panel.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(panel.getByText('mail.google.com', { exact: true })).toBeVisible();
+  await panel.getByLabel('Website domain or URL').fill('https://WWW.privacy.test/path');
+  await panel.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(panel.getByRole('status')).toContainText('Blocked sites saved');
+  await expect(page.locator('#smart-tab-notes-selection-toolbar .panel')).toBeHidden();
+  const blocked = await panel.evaluate(async () => {
+    const tabs = await chrome.tabs.query({});
+    const tab = tabs.find(tab => tab.url?.startsWith('https://privacy.test/'))!;
+    return chrome.runtime.sendMessage({ marker: '@smart-tab-notes/v1', target: 'background', kind: 'tabs:getContext', payload: { tabIds: [tab.id] }, sentAt: Date.now() });
+  });
+  expect(blocked.contexts[0]).toMatchObject({ status: 'restricted', text: '' });
+  await panel.reload();
+  await panel.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(panel.getByText('privacy.test', { exact: true })).toBeVisible();
+  await panel.getByRole('button', { name: 'Remove privacy.test', exact: true }).click();
+  await expect(panel.getByRole('status')).toContainText('Blocked sites saved');
+  await select(page, '#text');
+  const allowed = await panel.evaluate(async () => {
+    const tabs = await chrome.tabs.query({});
+    const tab = tabs.find(tab => tab.url?.startsWith('https://privacy.test/'))!;
+    return chrome.runtime.sendMessage({ marker: '@smart-tab-notes/v1', target: 'background', kind: 'tabs:getContext', payload: { tabIds: [tab.id] }, sentAt: Date.now() });
+  });
+  expect(allowed.contexts[0]).toMatchObject({ status: 'ok', text: 'A private passage to explain.' });
+  await panel.getByRole('button', { name: 'Clear All Data', exact: true }).click();
+  await expect(panel.getByRole('alertdialog')).toBeVisible();
+  await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(panel.getByRole('alertdialog')).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Privacy information', exact: true }).click();
+  await expect(panel.getByRole('heading', { name: 'Your privacy controls' })).toBeVisible();
+  await panel.close(); await page.close();
+});
+
+test('new actions send the selection and exclude blocked tabs', async () => {
+  const blocked = await context.newPage();
+  const related = await context.newPage();
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 240, height: 500 });
+  try {
+    await blocked.route('https://mail.google.com/**', route => route.fulfill({
+      contentType: 'text/html', body: '<title>Blocked tab</title><p>This text must never be sent.</p>',
+    }));
+    await related.route('https://related.test/**', route => route.fulfill({
+      contentType: 'text/html', body: '<title>Related tab</title><article><p>Atomic transactions apply changes together.</p></article>',
+    }));
+    await page.route('https://actions.test/**', route => route.fulfill({
+      contentType: 'text/html', body: '<article><p id="text">An atomic transaction applies operations together.</p></article>',
+    }));
+    await blocked.goto('https://mail.google.com/');
+    await related.goto('https://related.test/');
+    await page.goto('https://actions.test/');
+    await page.bringToFront();
+    await expect(blocked.locator('#smart-tab-notes-selection-toolbar')).toHaveCount(0);
+    const toolbar = page.locator('#smart-tab-notes-selection-toolbar .panel');
+    for (const [label, action] of [
+      ['Summarize', 'summarize'], ['Define', 'define'], ['Translate', 'translate'], ['Find in my tabs', 'find_in_tabs'],
+    ]) {
+      await select(page, '#text');
+      await toolbar.getByRole('button', { name: 'More', exact: true }).click();
+      await toolbar.getByRole('button', { name: label, exact: true }).click();
+      if (action === 'translate') {
+        await toolbar.getByLabel('Translate to').selectOption('Spanish');
+        await toolbar.getByRole('button', { name: 'Translate', exact: true }).click();
+      }
+      await expect(toolbar.locator('.answer')).toBeVisible();
+      const sent = backend.requests.filter(r => r.path === '/explain').at(-1)!.body;
+      expect(sent).toMatchObject({ action, selected_text: 'An atomic transaction applies operations together.' });
+      if (action === 'translate') expect(sent.target_language).toBe('Spanish');
+      const titles = (sent.other_tabs as { title: string }[]).map(tab => tab.title);
+      expect(titles).toContain('Related tab');
+      expect(titles).not.toContain('Blocked tab');
+      await page.keyboard.press('Escape');
+    }
+  } finally {
+    await Promise.all([page.close(), related.close(), blocked.close()]);
+  }
+});

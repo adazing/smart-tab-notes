@@ -17,3 +17,6 @@ __pycache__/
 .venv/
 .pytest_cache/
 *.egg-info/
+
+# Raw and scored evaluation runs
+/evals/results/

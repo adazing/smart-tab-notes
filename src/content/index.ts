@@ -1,3 +1,5 @@
+import { normalizeUrl } from '../shared/normalize-url';
+import { canReadUrl, watchPagePrivacy } from '../shared/privacy';
 /**
  * Content script. Runs in every http(s)/file page.
  *
@@ -33,7 +35,11 @@ const LOG = '[smart-tab-notes:content]';
  * on. Falling back to the raw selection keeps the message useful on pages
  * the index cannot read, such as a selection inside another shadow root.
  */
+let allowed = false;
+
+
 function describeSelection(): SelectionInfo | null {
+  if (!allowed) return null;
   const selection = window.getSelection();
   if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null;
 
@@ -68,11 +74,20 @@ function readPageContext(): PageContext {
  * ------------------------------------------------------------------ */
 
 registerHandlers('content', {
+  'data:cleared': async ({ url }) => {
+    if (allowed && (!url || normalizeUrl(location.href) === url)) restartPageUi();
+    return { ok: true };
+  },
   'ping': async () => ({ ok: true, endpoint: 'content', at: Date.now() }),
 
-  'page:getContext': async () => readPageContext(),
+  'page:getContext': async () => {
+    if (!await canReadUrl(location.href)) throw new Error('Reading is disabled.');
+    const context = readPageContext();
+    if (context.url !== location.href || !await canReadUrl(location.href)) throw new Error('Reading is disabled.');
+    return context;
+  },
 
-  'page:getSelection': async () => ({ selection: describeSelection() }),
+  'page:getSelection': async () => ({ selection: await canReadUrl(location.href) ? describeSelection() : null }),
 });
 
 /* ------------------------------------------------------------------ *
@@ -90,6 +105,7 @@ let lastReported: string | null | undefined;
 function onSelectionChange(): void {
   window.clearTimeout(selectionTimer);
   selectionTimer = window.setTimeout(() => {
+    if (!allowed) return;
     const selection = describeSelection();
     const key = selection ? selection.text : null;
     if (key === lastReported) return;
@@ -109,7 +125,7 @@ document.addEventListener('visibilitychange', () => {
   onSelectionChange();
 });
 
-console.debug(LOG, 'ready on', location.href);
+console.debug(LOG, 'ready');
 
 /* ------------------------------------------------------------------ *
  * Page UI
@@ -118,5 +134,22 @@ console.debug(LOG, 'ready on', location.href);
  * starts looking for this page's saved notes as soon as it is installed.
  * ------------------------------------------------------------------ */
 
-const annotations = installAnnotationLayer();
-installSelectionToolbar(annotations);
+let disposePageUi: (() => void) | undefined;
+
+function restartPageUi(): void {
+  disposePageUi?.();
+  disposePageUi = undefined;
+  if (!allowed) return;
+  const annotations = installAnnotationLayer();
+  const removeToolbar = installSelectionToolbar(annotations);
+  disposePageUi = () => {
+    removeToolbar();
+    annotations.dispose();
+  };
+}
+
+watchPagePrivacy(value => {
+  allowed = value;
+  lastReported = undefined;
+  restartPageUi();
+});
