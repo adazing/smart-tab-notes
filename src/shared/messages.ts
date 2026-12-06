@@ -23,16 +23,19 @@ import type { PrivacySettings } from './privacy';
  * WHEN YOU ADD A MESSAGE: also add a row to the table in the README.
  */
 
+import type { Annotation, AnnotationSource } from './storage-types';
 import type {
   Ack,
+  AnnotationTarget,
   Empty,
+  ExplainResult,
+  ExplainRun,
   PageContext,
   SelectionInfo,
   SidePanelView,
   TabContext,
   TabGroupRef,
   TabRef,
-  ToolbarAction,
 } from './types';
 import { isFromExtensionPage } from './senders';
 
@@ -55,6 +58,14 @@ export interface MessageContracts {
   'toolbar:action': {
     request: ToolbarAction;
     response: Ack;
+  /**
+   * Toolbar Explain and Ask. The worker reads the sender's tab and other tabs
+   * in its window (getTabContext), calls POST /explain and replies with the
+   * answer. Failures come back as `{ ok: false, error }`, ready to show.
+   */
+  'explain:run': {
+    request: ExplainRun;
+    response: ExplainResult;
   };
 
   /** Health check. Useful for demos and for checking a content script is live. */
@@ -137,6 +148,102 @@ export interface MessageContracts {
   /** Sent by the side panel once it has mounted, so the worker can seed it. */
   'sidepanel:ready': {
     request: Empty;
+    response: Ack;
+  };
+
+  /* ---------------------------------------------------------------- *
+   * Saved notes and highlights
+   *
+   * Content scripts cannot use the extension's IndexedDB -- theirs
+   * belongs to the page's origin -- so every read and write goes through
+   * the worker, which owns `shared/storage.ts`.
+   * ---------------------------------------------------------------- */
+
+  /**
+   * Save a highlight, with its note and its anchoring selectors, and the AI
+   * explanation when it came from Explain or Ask. The worker creates or
+   * restores the page record first, so the caller only has to know the URL
+   * and title. Content scripts may only save to their own tab's page.
+   */
+  'annotations:save': {
+    request: {
+      url: string;
+      title: string;
+      /** The quote, for lists that show notes without the page open. */
+      text: string;
+      note?: string;
+      target?: AnnotationTarget;
+      explanation?: string;
+      question?: string;
+      sources?: AnnotationSource[];
+    };
+    response: { ok: boolean; annotation?: Annotation; reason?: string };
+  };
+
+  /** Every active note for one URL, oldest first. Empty for an unsaved page. */
+  'annotations:list': {
+    request: { url: string };
+    response: { annotations: Annotation[]; reason?: string };
+  };
+
+  /**
+   * Edit a note. `note: ''` clears the note. `explanation` (with `question`
+   * and `sources`) attaches an AI answer, e.g. Explain from the note card.
+   */
+  'annotations:update': {
+    request: {
+      id: string;
+      note?: string;
+      explanation?: string;
+      question?: string;
+      sources?: AnnotationSource[];
+    };
+    response: { ok: boolean; annotation?: Annotation; reason?: string };
+  };
+
+  /**
+   * Sent by the worker after a page's notes change (saved, edited, deleted),
+   * to side panels and to tabs showing that page, so lists and highlights
+   * stay in step wherever the change came from.
+   */
+  'annotations:changed': {
+    request: { url: string };
+    response: Ack;
+  };
+
+  /**
+   * Page -> worker: the user clicked a note's highlighted text. The worker
+   * opens the side panel if it can and tells it with `annotations:focused`.
+   */
+  'annotations:focus': {
+    request: { id: string };
+    response: Ack;
+  };
+
+  /** Worker -> side panels: show this note in the Notes view (scroll to it, flash it). */
+  'annotations:focused': {
+    request: { id: string; tabId: number; windowId: number };
+    response: Ack;
+  };
+
+  /** Side panel -> page: scroll to a saved highlight, flash it and open its card. */
+  'annotations:reveal': {
+    request: { id: string };
+    response: Ack;
+  };
+
+  /** Soft-delete one note, undrawing its highlight. */
+  'annotations:delete': {
+    request: { id: string };
+    response: Ack;
+  };
+
+  /**
+   * Record whether this visit could place the note's quote. Sent only when
+   * the answer changed, and never advances `updatedAt`.
+   */
+  'annotations:anchorState': {
+    request: { id: string; orphaned: boolean };
     response: Ack;
   };
 }
