@@ -8,13 +8,14 @@ import { canReadUrl, watchPagePrivacy } from '../shared/privacy';
  * the user has deliberately selected. That matches the PRD decision that
  * tabs are never read silently.
  *
- * The selection toolbar and the saved-note layer are installed at the
- * bottom of this file, and only on a page the user's privacy settings
+ * The selection toolbar, the saved-note layer and the recap popup are
+ * installed at the bottom of this file, and only on a page the user's privacy settings
  * allow us to read: on a blocked page neither one exists.
  */
 
 import { touchesEditable } from './selection';
 import { installAnnotationLayer, type AnnotationLayer } from './annotationLayer';
+import { installRecapPopup, type RecapPopup } from './recapPopup';
 import { buildTextIndex, offsetsFromRange } from './textIndex';
 import { installSelectionToolbar } from './toolbar';
 import { ANCHOR_CONTEXT_CHARS, quoteAt } from '../shared/anchor';
@@ -142,25 +143,30 @@ console.debug(LOG, 'ready');
 
 let annotations: AnnotationLayer | undefined;
 let toolbar: (() => void) | undefined;
+let recap: RecapPopup | undefined;
 
 /**
  * Put our UI on the page, or take it off again.
  *
- * A page the user has blocked gets neither part: nothing is drawn on it,
- * its saved notes are never asked for, and there is no toolbar to act
- * from. Blocking a domain while a page of it is open takes the UI off that
- * page too, and unblocking puts it back.
+ * A page the user has blocked gets none of it: nothing is drawn on it, its
+ * saved notes are never asked for, there is no toolbar to act from and no
+ * recap is offered. Blocking a domain while a page of it is open takes the
+ * UI off that page too, and unblocking puts it back.
  */
 function setPageUi(on: boolean): void {
   if (on) {
     annotations = installAnnotationLayer();
     toolbar = installSelectionToolbar(annotations);
+    // Asks the worker whether anything is saved here, and offers a recap if so.
+    recap = installRecapPopup();
     return;
   }
   toolbar?.();
   annotations?.dispose();
+  recap?.dispose();
   toolbar = undefined;
   annotations = undefined;
+  recap = undefined;
 }
 
 watchPagePrivacy(value => {

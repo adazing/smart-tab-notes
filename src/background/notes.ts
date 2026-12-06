@@ -70,7 +70,7 @@ export function callerOf(sender: chrome.runtime.MessageSender, origin: string): 
  * and delete them. `canReadUrl` fails closed: settings it cannot read mean
  * no page may be touched from a tab.
  */
-async function mayUse(caller: Caller, url: string): Promise<boolean> {
+export async function mayUse(caller: Caller, url: string): Promise<boolean> {
   if (caller.kind === 'panel') return true;
   return mayReachUrl(caller.sender, url, caller.origin) && await canReadUrl(url);
 }
