@@ -27,6 +27,8 @@ const PAGE =
   '<p id="second">The model scales quadratically with sequence length.</p>';
 
 let layer: AnnotationLayer;
+/** Listeners a test's fake page registers, taken off again afterwards. */
+let page: AbortController;
 let stored: Annotation[];
 let nextId = 0;
 
@@ -56,9 +58,36 @@ function spans(id?: string): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>(selector)];
 }
 
+function host(): HTMLElement {
+  return document.getElementById('smart-tab-notes-annotations')!;
+}
+
 function card(): HTMLElement {
-  return document.getElementById('smart-tab-notes-annotations')!.shadowRoot!
-    .querySelector<HTMLElement>('.card')!;
+  return host().shadowRoot!.querySelector<HTMLElement>('.card')!;
+}
+
+/**
+ * A page with single-key shortcuts: a key anywhere focuses its search box,
+ * the way "/" does on Wikipedia, GitHub or YouTube. Returns the keys it saw.
+ */
+function pageSearchShortcut(): string[] {
+  const search = document.createElement('input');
+  search.id = 'page-search';
+  document.body.append(search);
+  const keys: string[] = [];
+  document.addEventListener('keydown', (event) => {
+    keys.push(event.key);
+    search.focus();
+  }, { signal: page.signal });
+  return keys;
+}
+
+function typeInto(field: HTMLElement, text: string): void {
+  for (const key of text) {
+    field.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true }));
+    if (field instanceof HTMLTextAreaElement) field.value += key;
+    field.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true, composed: true }));
+  }
 }
 
 /**
@@ -89,6 +118,7 @@ function sentPayloads(kind: string): unknown[] {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
+  page = new AbortController();
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) =>
     window.setTimeout(() => callback(0), 16));
   vi.stubGlobal('cancelAnimationFrame', window.clearTimeout);
@@ -128,6 +158,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  page.abort();
   layer?.dispose();
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -381,6 +412,152 @@ describe('the note card', () => {
       .toEqual([{ id: 'note-1', note: 'Because of the attention matrix.' }]);
     expect(card().textContent).toContain('Because of the attention matrix.');
     expect(card().querySelector('textarea')).toBeNull();
+  });
+
+  it('keeps a whole note in the box on a page with its own keyboard shortcuts', async () => {
+    // The card is in a shadow root, so a key pressed in the note box
+    // reaches the page as a key pressed on a <div>: a page that guards its
+    // single-key shortcuts by ignoring keys typed in a text box does not
+    // recognise ours, and used to steal the caret a few characters in.
+    const keys = pageSearchShortcut();
+    spans('note-1')[0]!.click();
+    click('Edit note');
+    const field = card().querySelector('textarea')!;
+    field.value = '';
+
+    typeInto(field, 'slow/fast?');
+
+    expect(keys).toEqual([]);
+    expect(host().shadowRoot!.activeElement).toBe(field);
+    expect(field.value).toBe('slow/fast?');
+
+    card().querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    await settle();
+    expect(sentPayloads('annotations:update')).toEqual([{ id: 'note-1', note: 'slow/fast?' }]);
+  });
+
+  it('takes the caret back if the page pulls it out of the note box', async () => {
+    // A page listening in the capture phase is ahead of the card in the
+    // event's path, so it still sees the key. It gets that one character;
+    // the rest of the note stays in the box.
+    const search = document.createElement('input');
+    document.body.append(search);
+    document.addEventListener('keydown', () => search.focus(), { capture: true, signal: page.signal });
+
+    spans('note-1')[0]!.click();
+    click('Edit note');
+    const field = card().querySelector('textarea')!;
+    typeInto(field, 's');
+    expect(document.activeElement).toBe(search);
+    await settle();
+
+    expect(host().shadowRoot!.activeElement).toBe(field);
+  });
+
+  it('gives the page its keyboard back once the note box is gone', async () => {
+    const keys = pageSearchShortcut();
+    spans('note-1')[0]!.click();
+    click('Edit note');
+    click('Cancel');
+    expect(card().querySelector('textarea')).toBeNull();
+
+    // The card is still open, but it is not holding the keyboard: a
+    // shortcut pressed on it, or anywhere on the page, is the page's again.
+    typeInto(card(), '/');
+    typeInto(document.querySelector('#first')!, 'j');
+
+    expect(keys).toEqual(['/', 'j']);
+  });
+
+  it('keeps a note you click away from, and still throws one away on Cancel', async () => {
+    spans('note-1')[0]!.click();
+    click('Edit note');
+    card().querySelector('textarea')!.value = 'Clicked away mid-sentence';
+
+    // Clicking the page is not a decision about the note, so it is kept.
+    document.querySelector('#first')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await settle();
+
+    expect(sentPayloads('annotations:update')).toEqual([{ id: 'note-1', note: 'Clicked away mid-sentence' }]);
+    expect(card().hidden).toBe(true);
+    hover(spans('note-1')[0]!);
+    expect(card().textContent).toContain('Clicked away mid-sentence');
+
+    // Cancel is how you say no, and it still means no.
+    click('Edit note');
+    card().querySelector('textarea')!.value = 'Second thoughts';
+    click('Cancel');
+    await settle();
+
+    expect(sentPayloads('annotations:update')).toHaveLength(1);
+    expect(card().textContent).toContain('Clicked away mid-sentence');
+  });
+
+  it('throws away a note left unsaved on Escape, and says nothing to storage', async () => {
+    spans('note-1')[0]!.click();
+    click('Edit note');
+    card().querySelector('textarea')!.value = 'Never mind';
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle();
+
+    expect(sentPayloads('annotations:update')).toEqual([]);
+    expect(card().hidden).toBe(true);
+  });
+
+  it('keeps a note when the card closes for a reason of its own', async () => {
+    // Scrolling the highlight off screen closes the card. The note in the
+    // box did not ask to go anywhere.
+    spans('note-1')[0]!.click();
+    click('Edit note');
+    card().querySelector('textarea')!.value = 'Scrolled past';
+    vi.spyOn(spans('note-1')[0]!, 'getBoundingClientRect')
+      .mockReturnValue({ top: -5_000, bottom: -4_900, left: 0, right: 10 } as DOMRect);
+
+    window.dispatchEvent(new Event('scroll'));
+    await settle();
+
+    expect(sentPayloads('annotations:update')).toEqual([{ id: 'note-1', note: 'Scrolled past' }]);
+  });
+
+  it('keeps a note when another highlight takes the card', async () => {
+    stored.push(savedNote('Transformers replaced'));
+    bus.handlers['annotations:changed']?.({} as never);
+    await settle();
+    spans('note-1')[0]!.click();
+    click('Edit note');
+    card().querySelector('textarea')!.value = 'Moved on';
+
+    spans('note-2')[0]!.click();
+    await settle();
+
+    expect(sentPayloads('annotations:update')).toEqual([{ id: 'note-1', note: 'Moved on' }]);
+    expect(card().textContent).toContain('Transformers replaced');
+  });
+
+  it('says nothing to storage when the note comes back unchanged', async () => {
+    spans('note-1')[0]!.click();
+    click('Edit note');
+
+    document.querySelector('#first')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await settle();
+
+    expect(sentPayloads('annotations:update')).toEqual([]);
+  });
+
+  it('brings the box back, words and reason in place, when a kept note is refused', async () => {
+    // The save the user never asked for is the one they would not see fail.
+    spans('note-1')[0]!.click();
+    click('Edit note');
+    card().querySelector('textarea')!.value = 'Worth keeping';
+    stored = [];
+
+    document.querySelector('#first')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await settle();
+
+    expect(card().hidden).toBe(false);
+    expect(card().querySelector('textarea')!.value).toBe('Worth keeping');
+    expect(card().textContent).toContain('no longer exists');
   });
 
   it('deletes a note, takes the highlight out, and restores the text', async () => {

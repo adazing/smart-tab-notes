@@ -238,6 +238,91 @@ test('explain, save as a highlight, see it in the side panel, and find it again 
   await Promise.all([page.close(), other.close(), sidepanel.close()]);
 });
 
+test("a page's own keyboard shortcuts cannot take the caret out of the note box", async () => {
+  const page = await context.newPage();
+  await page.route('https://shortcuts.test/**', route => route.fulfill({
+    contentType: 'text/html',
+    // The shape every site with a "/" shortcut has: a document-level
+    // listener that focuses its search box, and skips that when the user is
+    // typing in a text box. Our note box is in a shadow root, so what
+    // reaches this listener is a key pressed on a <div>, and the guard
+    // misses it.
+    body: `<title>Shortcut page</title><input id="search" aria-label="Search this site">
+      <p id="text">Pages with single-key shortcuts used to take the caret away.</p>
+      <script>
+        document.addEventListener('keydown', event => {
+          const target = event.target;
+          const typing = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement ||
+            (target instanceof HTMLElement && target.isContentEditable);
+          if (typing || event.key === 'Escape') return;
+          document.getElementById('search').focus();
+        });
+      </script>`,
+  }));
+  await page.goto('https://shortcuts.test/');
+  await select(page, '#text');
+  await page.locator('#smart-tab-notes-selection-toolbar .panel')
+    .getByRole('button', { name: 'Note', exact: true }).click();
+  const card = page.locator('#smart-tab-notes-annotations .card');
+  const field = card.getByLabel('Note about this text');
+  await expect(field).toBeFocused();
+
+  await page.keyboard.type('why so slow/fast?');
+
+  await expect(field).toHaveValue('why so slow/fast?');
+  await expect(page.locator('#search')).toHaveValue('');
+  await card.getByRole('button', { name: 'Save note' }).click();
+  await expect(card).toContainText('why so slow/fast?');
+
+  // Clicking out is how you leave: the page has its shortcut back.
+  await page.locator('#text').click();
+  await page.keyboard.press('/');
+  await expect(page.locator('#search')).toBeFocused();
+  await page.close();
+});
+
+test('a note you click away from is kept, and Escape still throws one away', async () => {
+  const page = await context.newPage();
+  const route = (p: Page) => p.route('https://keep.test/**', r => r.fulfill({
+    contentType: 'text/html',
+    body: `<title>Keep test</title><p id="text">Backpropagation walks the error back through the layers.</p>
+      <p id="elsewhere">Somewhere else on the page entirely.</p>`,
+  }));
+  await route(page);
+  await page.goto('https://keep.test/');
+
+  await select(page, '#text');
+  await page.locator('#smart-tab-notes-selection-toolbar .panel')
+    .getByRole('button', { name: 'Note', exact: true }).click();
+  const card = page.locator('#smart-tab-notes-annotations .card');
+  await card.getByLabel('Note about this text').fill('clicked away before saving');
+
+  // Clicking the page is not a decision about the note, so it is kept.
+  await page.locator('#elsewhere').click();
+  await expect(card).toBeHidden();
+  await page.mouse.move(0, 0);
+  await page.locator('[data-smart-tab-notes-highlight]').first().click();
+  await expect(card).toContainText('clicked away before saving');
+  await page.keyboard.press('Escape');
+
+  // It went to storage, not just to the card: it comes back with the page.
+  await page.reload();
+  await page.mouse.move(0, 0);
+  await page.locator('[data-smart-tab-notes-highlight]').first().click();
+  await expect(card).toContainText('clicked away before saving');
+
+  // Escape is how you say no, and it still means no.
+  await card.getByRole('button', { name: 'Edit note' }).click();
+  await card.getByLabel('Note about this text').fill('second thoughts');
+  await page.keyboard.press('Escape');
+  await expect(card).toBeHidden();
+  await page.mouse.move(0, 0);
+  await page.locator('[data-smart-tab-notes-highlight]').first().click();
+  await expect(card).toContainText('clicked away before saving');
+  await expect(card).not.toContainText('second thoughts');
+  await page.close();
+});
+
 test('a page script cannot trigger Explain by clicking the toolbar', async () => {
   const page = await context.newPage();
   await page.route('https://evil.test/**', route => route.fulfill({

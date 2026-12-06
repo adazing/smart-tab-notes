@@ -27,6 +27,8 @@ const annotations = {
 };
 
 let dispose: () => void;
+/** Listeners a test's fake page registers, taken off again afterwards. */
+let page: AbortController;
 const rectangle = { left: 100, right: 250, top: 100, bottom: 120, width: 150, height: 20 };
 
 function root(): ShadowRoot { return document.querySelector('[data-smart-tab-notes]')!.shadowRoot!; }
@@ -48,6 +50,7 @@ function select(selector = '#text'): void {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
+  page = new AbortController();
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => window.setTimeout(() => callback(0), 16));
   vi.stubGlobal('cancelAnimationFrame', window.clearTimeout);
@@ -59,6 +62,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  page.abort();
   dispose();
   window.getSelection()?.removeAllRanges();
   vi.restoreAllMocks();
@@ -164,6 +168,32 @@ describe('toolbar actions', () => {
     expect(root().textContent).toContain('Q: Why?');
     click('Save as note');
     expect(annotations.save).toHaveBeenLastCalledWith(expect.objectContaining({ question: 'Why?', explanation: 'It means X.' }));
+  });
+
+  it('keeps a whole question in the Ask box on a page with its own shortcuts', async () => {
+    // The toolbar is in a shadow root, so a key pressed in the Ask box
+    // reaches the page as a key pressed on a <div>, past the guard a page
+    // puts on its single-key shortcuts. It used to take the caret away
+    // mid-question, and the rest went into the page's search box.
+    const search = document.createElement('input');
+    document.body.append(search);
+    const keys: string[] = [];
+    document.addEventListener('keydown', (event) => { keys.push(event.key); search.focus(); },
+      { signal: page.signal });
+
+    select(); click('Ask');
+    const input = root().querySelector('input')!;
+    for (const key of 'why/how?') {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true }));
+    }
+
+    expect(keys).toEqual([]);
+    expect(root().activeElement).toBe(input);
+
+    // Closing the box gives the page its shortcuts back.
+    click('Cancel');
+    document.querySelector('#other')!.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true }));
+    expect(keys).toEqual(['/']);
   });
 
   it('saves a plain highlight with its note box open, and then gets out of the way', async () => {

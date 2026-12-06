@@ -4,6 +4,7 @@ import { sendToBackground } from '../shared/messages';
 import { TRANSLATION_LANGUAGES, type ExplainRun, type ExplainSource, type TargetLanguage } from '../shared/types';
 import { captureSelection, toolbarPosition, type SelectionSnapshot } from './selection';
 import type { AnnotationLayer, SavedAnswer } from './annotationLayer';
+import { installKeyboardLock } from './keyboardLock';
 
 const HOST_ID = 'smart-tab-notes-selection-toolbar';
 const MESSAGING_UNAVAILABLE = 'The extension was updated. Reload this page to use it here.';
@@ -63,6 +64,8 @@ export function installSelectionToolbar(annotations: AnnotationLayer, options: T
   const controller = new AbortController();
   const { signal } = controller;
   let allowed = false;
+  // The Ask box is a text box on someone else's page: see keyboardLock.ts.
+  const keyboard = installKeyboardLock(host, signal);
   let snapshot: SelectionSnapshot | undefined;
   let dragging = false;
   let interacting = false;
@@ -88,6 +91,7 @@ export function installSelectionToolbar(annotations: AnnotationLayer, options: T
   function closeDetail(restoreFocus = false): void {
     request++;
     more.setAttribute('aria-expanded', 'false');
+    keyboard.release();
     detail.hidden = true;
     detail.replaceChildren();
     if (restoreFocus) actions.querySelector('button')?.focus();
@@ -306,7 +310,7 @@ export function installSelectionToolbar(annotations: AnnotationLayer, options: T
     }, { signal });
     detail.append(form);
     position();
-    input.focus();
+    keyboard.hold(input);
   }
 
   button('Ask', () => openAsk(), actions);
