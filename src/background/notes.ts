@@ -6,12 +6,15 @@
  * Who may do what:
  *   - the side panel (an extension page) may read and change any note;
  *   - a content script may only touch notes on its own tab's page, because
- *     it runs inside a web page, the least trusted part of the extension.
+ *     it runs inside a web page, the least trusted part of the extension;
+ *   - nobody may touch notes on a page the user has blocked, except the
+ *     side panel reading and removing ones saved before the block.
  *
  * Every field from a content script is checked and capped, not trusted.
  */
 
 import { sendToTab, notify, type RequestOf, type ResponseOf } from '../shared/messages';
+import { canReadUrl } from '../shared/privacy';
 import { isFromExtensionPage, isFromTab, mayReachUrl } from '../shared/senders';
 import {
   addAnnotation,
@@ -58,9 +61,18 @@ export function callerOf(sender: chrome.runtime.MessageSender, origin: string): 
  * subframe would otherwise pass by naming the page its tab happens to show.
  * The side panel passes the URL of whichever tab it is showing, so it keeps
  * any.
+ *
+ * A tab is held to the user's privacy settings as well: a blocked page is
+ * one we do not read, so a content script there is refused before a note is
+ * listed, saved or changed -- which is also why its highlights never
+ * appear. The panel keeps its reach, because notes saved before a domain
+ * was blocked are the user's own data, and the panel is where they read
+ * and delete them. `canReadUrl` fails closed: settings it cannot read mean
+ * no page may be touched from a tab.
  */
-function mayUse(caller: Caller, url: string): boolean {
-  return caller.kind === 'panel' || mayReachUrl(caller.sender, url, caller.origin);
+async function mayUse(caller: Caller, url: string): Promise<boolean> {
+  if (caller.kind === 'panel') return true;
+  return mayReachUrl(caller.sender, url, caller.origin) && await canReadUrl(url);
 }
 
 function describe(error: unknown): string {
@@ -117,8 +129,13 @@ export async function saveNote(request: RequestOf<'annotations:save'>, caller: C
   // not the tab's, which for a subframe is a page this sender never proved
   // it was on.
   const url = caller.kind === 'tab' ? caller.sender.url ?? '' : String(request.url ?? '');
-  if (!mayUse(caller, String(request.url ?? ''))) {
+  if (!await mayUse(caller, String(request.url ?? ''))) {
     return { ok: false, reason: 'This page has changed. Select the text again.' };
+  }
+  // A new note is about a page, so a blocked page gets none, whoever asks:
+  // the panel may manage what was saved before the block, not add to it.
+  if (!await canReadUrl(url)) {
+    return { ok: false, reason: 'Reading is disabled for this page.' };
   }
   const quote = text(request.text, NOTE_LIMITS.text);
   if (!quote) return { ok: false, reason: 'Nothing to save: the selection is empty.' };
@@ -146,7 +163,7 @@ export async function saveNote(request: RequestOf<'annotations:save'>, caller: C
 }
 
 export async function listNotes(url: string, caller: Caller): Promise<ResponseOf<'annotations:list'>> {
-  if (!mayUse(caller, url)) return { annotations: [], reason: 'Not this page.' };
+  if (!await mayUse(caller, url)) return { annotations: [], reason: 'Not this page.' };
   try {
     const page = await getPageByUrl(url);
     return { annotations: page ? await listAnnotations(page.id) : [] };
@@ -160,7 +177,7 @@ export async function listNotes(url: string, caller: Caller): Promise<ResponseOf
 async function owned(id: string, caller: Caller) {
   if (typeof id !== 'string') return undefined;
   const found = await getAnnotationWithPage(id);
-  return found && mayUse(caller, found.page.url) ? found : undefined;
+  return found && await mayUse(caller, found.page.url) ? found : undefined;
 }
 
 export async function updateNote(request: RequestOf<'annotations:update'>, caller: Caller): Promise<Reply<'annotations:update'>> {

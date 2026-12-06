@@ -46,7 +46,7 @@ src/
                 runs Explain/Ask (explain.ts) and owns saved notes (notes.ts)
   content/      runs in every page: selection menu, saved-note highlights and cards
   extract/      page text extractor, injected only when a tab is read
-  sidepanel/    React side panel (Chat, Notes, Library)
+  sidepanel/    React side panel (Chat, Notes, Library, Settings)
   shared/       message bus, types, storage, getTabContext, chunker,
                 backend client (api.ts) and its URL (config.ts)
 backend/        FastAPI + LangGraph server
@@ -60,6 +60,8 @@ Add a row when you add a message to `MessageContracts` in
 
 | Kind | Direction | Request | Response |
 | --- | --- | --- | --- |
+| `privacy:update` | side panel → background | `{ action, domain? }` | Persisted privacy settings |
+| `data:cleared` | side panel → background → panel/content | `{ url? }` | `Ack` |
 | `ping` | any → any | `{ from }` | `{ ok, endpoint, at }` |
 | `tabs:list` | side panel → background | `{ currentWindowOnly? }` | `{ tabs, groups }` |
 | `tabs:getContext` | side panel → background | `{ tabIds }` | `{ contexts: TabContext[] }` (text and chunks per tab) |
@@ -95,12 +97,16 @@ note, AI answer, source tabs, Add/Edit note, Explain (if it has no explanation
 yet) and Delete. Notes go through the worker
 ([`background/notes.ts`](src/background/notes.ts)) because a content script's
 IndexedDB belongs to the page's origin. A content script may only read or change
-notes on its own tab's page; the side panel may change any.
+notes on its own tab's page; the side panel may change any. On a blocked page a
+content script gets nothing at all -- not even `annotations:list` -- so no
+highlight is drawn there, while the side panel can still read and delete notes
+saved before the block; nobody may add a note to a blocked page.
 
 **Explain and Ask.** For `explain:run` the worker, not the page, picks what to
 read: the sender's tab plus up to 8 other loaded tabs in its window (its tab
 group first, then most recently used), via `getTabContext`, then calls
-`POST /explain`. It refuses if the tab's URL no longer matches the selection's.
+`POST /explain`. It refuses if the tab's URL no longer matches the selection's,
+and if the sender's page or the URL in the payload is one the user has blocked.
 Because page scripts can click inside the open shadow roots of the menu and the
 card, Explain, Ask and saving only run within a second of a real (trusted)
 pointer or key event inside them.
@@ -180,3 +186,65 @@ Sites that extract badly:
 - **List pages** (e.g. the Hacker News front page) come out as a flat list of links.
 - **PDFs** aren't supported yet.
 - **Medium and Stack Overflow** block `npm run test:sites`; check them in the browser with **Notes → Developer tools → Extract text**.
+
+
+## Settings and privacy
+
+Open **Settings** in the side panel to add or remove blocked websites, delete saved
+content, or reopen privacy information. First-run **Continue** is required before
+page reading and selection actions are enabled: until then, and on any blocked
+page, the content script installs no UI at all -- no selection toolbar and no
+saved-note layer.
+
+The default blocklist includes `mail.google.com`, `outlook.live.com`,
+`outlook.office.com`, `mail.yahoo.com`, `chase.com`, `bankofamerica.com`,
+`wellsfargo.com`, `capitalone.com`, and `citi.com`. This starter list is not
+exhaustive. Add a hostname or HTTP(S) URL. Matching ignores casing, `www.`, ports,
+paths, queries and fragments; it covers exact hosts and subdomains, so
+`secure.chase.com` is blocked by `chase.com` but `notchase.com` is allowed.
+Invalid and duplicate entries are rejected.
+
+`shared/privacy.ts` centralizes settings, matching and subscriptions. Preferences
+live in `chrome.storage.local` under `privacySettings`. Updates preserve users'
+changes, including removed defaults. Missing or unavailable settings prevent
+reading until privacy settings and onboarding permit it. Storage changes refresh
+panels and dismiss blocked toolbars immediately.
+
+Privacy checks protect extraction before injection, in the injected reader and
+before returning content. They also protect selection/action messages, tab/group
+listing, `explain:run` (by the sender's page and by the URL in the payload) and
+every saved-note message, through `mayUse` in
+[`background/notes.ts`](src/background/notes.ts) -- the one place that already
+decided who may touch which page's notes. The gate fails closed: settings that
+cannot be read mean no tab may read or write anything. Content from newly blocked
+or closed tabs is discarded. Existing sender validation and window-specific
+side-panel routing remain enforced. All context must still pass through
+`tabs:getContext`.
+
+`annotations:focus` is the one message from a page that is not gated: it must call
+`chrome.sidePanel.open` before its first `await` or the browser treats the panel as
+opening without a user gesture. It carries only a note id, and a blocked page has
+no highlight to click.
+
+Still open: the tab picker reloads `tabs:list` when the active tab or its page
+changes, but does not subscribe with `subscribePrivacy()`, so blocking a domain
+while the picker is open leaves its list until the next reload.
+
+**Clear This Page's Notes** confirms the active page URL, normalizes it with the
+storage utility, and permanently deletes only that page's annotations, including
+tombstones. Other pages, saved page records, summaries and collections remain.
+**Clear All Data** permanently clears all four Dexie tables. Both actions require
+in-panel confirmation, disable repeated submissions, and roll back transaction
+failures. Privacy preferences and onboarding status remain. After deletion the
+panel's content is invalidated and matching open pages restart their UI, so no
+highlight is left drawn for a note that no longer exists. Toolbar saves are
+stored, not temporary: future sync writers must not restore privacy-deleted
+records.
+
+Tests cover matching, persistence, extraction races, toolbar changes, deletion,
+confirmation/cancel/error states, onboarding, the saved-note and Explain gates
+(including the fail-closed path), and -- in the browser -- a blocked page losing
+its highlights and getting them back when it is unblocked. Run `npm test`,
+`npm run build` and `npm run test:browser`. No lint command is configured. See
+[the implementation record](docs/settings-privacy.md) for details and demo steps.
+

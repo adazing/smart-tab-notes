@@ -5,6 +5,7 @@ import { buildExplainRequest, MAX_OTHER_TABS, OTHER_TAB_CHARS, pickOtherTabs, ru
 import { callerOf, deleteNote, listNotes, saveNote, setAnchorState, updateNote, type Caller } from './notes';
 import { db } from '../shared/database';
 import { getPageByUrl, listAnnotations } from '../shared/storage';
+import { PRIVACY_KEY, type PrivacySettings } from '../shared/privacy';
 import { getTabContext } from '../shared/tabContext';
 
 vi.mock('../shared/tabContext', () => ({ getTabContext: vi.fn() }));
@@ -120,12 +121,21 @@ describe('saved notes in the worker', () => {
   const fromOther = fromTab(other);
   const panel: Caller = { kind: 'panel' };
   const sentToTabs: unknown[] = [];
+  /**
+   * The user's privacy settings, which notes.ts reads for every call: a tab
+   * may not touch notes on a page the user has blocked. `blocked` swaps
+   * them mid-test, the way the side panel does.
+   */
+  let privacy: PrivacySettings;
+  const blocked = (...domains: string[]): void => { privacy = { ...privacy, blockedDomains: domains }; };
 
   beforeEach(async () => {
     await db.delete();
     await db.open();
     sentToTabs.length = 0;
+    privacy = { blockedDomains: [], onboardingComplete: true };
     vi.stubGlobal('chrome', {
+      storage: { local: { get: vi.fn(async () => ({ [PRIVACY_KEY]: privacy })) } },
       runtime: { sendMessage: vi.fn(async () => ({ ok: true })) },
       tabs: {
         query: vi.fn(async () => [page, other, tab(3, 'https://site1.example/article#later')]),
@@ -179,6 +189,41 @@ describe('saved notes in the worker', () => {
     // The side panel may delete any note.
     expect(await deleteNote(id, panel)).toEqual({ ok: true });
     expect((await listNotes(page.url!, panel)).annotations).toEqual([]);
+  });
+
+  it('refuses a tab on a page the user blocked, and leaves the panel its reach', async () => {
+    const id = (await save(fromPage, { note: 'saved before the block' })).annotation!.id;
+    blocked('site1.example');
+
+    // Nothing from the page itself: no list (so no highlights are drawn),
+    // no new note, no edit, no delete, no anchor report.
+    expect((await listNotes(page.url!, fromPage)).annotations).toEqual([]);
+    expect(await save(fromPage)).toMatchObject({ ok: false });
+    expect(await updateNote({ id, note: 'from a blocked page' }, fromPage)).toMatchObject({ ok: false });
+    expect(await deleteNote(id, fromPage)).toMatchObject({ ok: false });
+    expect(await setAnchorState(id, true, fromPage)).toMatchObject({ ok: false });
+
+    // What was saved before the block is the user's own data: the side
+    // panel still reads it, and is still how they get rid of it.
+    expect((await listNotes(page.url!, panel)).annotations).toHaveLength(1);
+    expect((await listNotes(page.url!, panel)).annotations[0]).toMatchObject({ note: 'saved before the block' });
+    // It may not add to a blocked page, though.
+    expect(await save(panel, { url: page.url })).toMatchObject({ ok: false });
+    expect(await deleteNote(id, panel)).toEqual({ ok: true });
+
+    // Unblocking gives the page back.
+    blocked();
+    expect(await save(fromPage)).toMatchObject({ ok: true });
+  });
+
+  it('touches nothing from a tab when the privacy settings cannot be read', async () => {
+    const id = (await save(fromPage)).annotation!.id;
+    vi.mocked(chrome.storage.local.get).mockRejectedValue(new Error('Disk unavailable'));
+
+    // Fail closed: unreadable settings are not a reason to read the page.
+    expect(await save(fromPage)).toMatchObject({ ok: false });
+    expect((await listNotes(page.url!, fromPage)).annotations).toEqual([]);
+    expect(await deleteNote(id, fromPage)).toMatchObject({ ok: false });
   });
 
   it('edits a note, clears it with an empty string, and attaches an explanation', async () => {

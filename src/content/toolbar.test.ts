@@ -4,6 +4,9 @@ import { installSelectionToolbar } from './toolbar';
 import { captureSelection, toolbarPosition } from './selection';
 import { sendToBackground } from '../shared/messages';
 
+let privacyChanged: (allowed: boolean) => void;
+vi.mock('../shared/privacy', () => ({ watchPagePrivacy: vi.fn((callback: (allowed: boolean) => void) => { privacyChanged = callback; callback(true); return () => {}; }) }));
+
 vi.mock('../shared/messages', () => ({ sendToBackground: vi.fn() }));
 
 /** What the worker answers per message kind, unless a test overrides it. */
@@ -267,4 +270,24 @@ describe('positioning', () => {
     expect(toolbarPosition(rectangle, 130, 40, { width: 150, height: 150, left: 20, top: 10 }))
       .toEqual({ left: 32, top: 52 });
   });
+});
+
+it('dismisses toolbar and prevents actions when blocked, and re-enables after unblock', () => {
+  select();
+  expect(panel().hidden).toBe(false);
+
+  privacyChanged(false);
+  expect(panel().hidden).toBe(true);
+
+  // The buttons are still in the shadow root, so a click on one has to be
+  // refused on its own: nothing is asked of the worker, and nothing is saved.
+  vi.mocked(sendToBackground).mockClear();
+  annotations.save.mockClear();
+  select(); click('Explain'); click('Ask'); click('Note');
+  expect(panel().hidden).toBe(true);
+  expect(sendToBackground).not.toHaveBeenCalled();
+  expect(annotations.save).not.toHaveBeenCalled();
+
+  privacyChanged(true); select();
+  expect(panel().hidden).toBe(false);
 });

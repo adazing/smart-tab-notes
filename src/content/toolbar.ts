@@ -1,3 +1,4 @@
+import { watchPagePrivacy } from '../shared/privacy';
 import styles from './toolbar.css?inline';
 import { sendToBackground } from '../shared/messages';
 import type { ExplainSource } from '../shared/types';
@@ -61,6 +62,7 @@ export function installSelectionToolbar(annotations: AnnotationLayer, options: T
 
   const controller = new AbortController();
   const { signal } = controller;
+  let allowed = false;
   let snapshot: SelectionSnapshot | undefined;
   let dragging = false;
   let interacting = false;
@@ -244,6 +246,7 @@ export function installSelectionToolbar(annotations: AnnotationLayer, options: T
   }
 
   function readSelection(): void {
+    if (!allowed) { hide(); return; }
     if (dragging || interacting || root.activeElement) return;
     const next = captureSelection(host);
     if (!next) { hide(); return; }
@@ -264,7 +267,7 @@ export function installSelectionToolbar(annotations: AnnotationLayer, options: T
   }
 
   button('Explain', () => {
-    if (!snapshot || !userInitiated()) return;
+    if (!allowed || !snapshot || !userInitiated()) return;
     void explain(snapshot);
   }, actions);
 
@@ -290,6 +293,7 @@ export function installSelectionToolbar(annotations: AnnotationLayer, options: T
     form.addEventListener('submit', event => {
       event.preventDefault();
       const value = input.value.trim();
+      if (!allowed) { hide(); return; }
       if (!value) { input.focus(); return; }
       if (!userInitiated()) return;
       void explain(selected, value);
@@ -351,6 +355,7 @@ export function installSelectionToolbar(annotations: AnnotationLayer, options: T
   }, 300);
 
   function dispose(): void {
+    offPrivacy();
     disposed = true;
     controller.abort();
     observer.disconnect();
@@ -365,6 +370,7 @@ export function installSelectionToolbar(annotations: AnnotationLayer, options: T
     else dispose();
   }, { signal });
   host.addEventListener('smart-tab-notes:dispose', dispose, { signal });
+  const offPrivacy = watchPagePrivacy(value => { allowed = value; if (!value) hide(); });
   uninstall = dispose;
   schedule();
   return dispose;

@@ -11,6 +11,7 @@
  * runner will not start (it needs Node 20.19+).
  */
 import { chromium, expect, test, type BrowserContext, type Locator, type Page, type Worker } from '@playwright/test';
+import { completePrivacyOnboarding } from './onboarding';
 import { resolve } from 'node:path';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -68,6 +69,8 @@ test.beforeAll(async () => {
     ignoreDefaultArgs: ['--disable-extensions', '--disable-component-extensions-with-background-pages'],
     args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
   });
+  const worker = await ourWorker();
+  await completePrivacyOnboarding(context, new URL(worker.url()).host);
 });
 
 test.afterAll(async () => {
