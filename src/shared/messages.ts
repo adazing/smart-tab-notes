@@ -322,8 +322,12 @@ async function dispatch<K extends MessageKind>(
   tabId?: number,
 ): Promise<SendResult<ResponseOf<K>>> {
   try {
-    if (message.kind === 'toolbar:action' || message.kind === 'page:selectionChanged') {
-      const payload = message.payload as ToolbarAction | { selection: SelectionInfo | null };
+    if (
+      message.kind === 'toolbar:action' ||
+      message.kind === 'explain:run' ||
+      message.kind === 'page:selectionChanged'
+    ) {
+      const payload = message.payload as ToolbarAction | ExplainRun | { selection: SelectionInfo | null };
       const url = 'url' in payload ? payload.url : payload.selection?.url;
       if (url && !await canReadUrl(url)) return { ok: false, error: 'Reading is disabled for this page.' };
     }

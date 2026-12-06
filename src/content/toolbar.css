@@ -5,10 +5,10 @@
 .actions { display: flex; flex-wrap: wrap; padding: 4px; gap: 2px; }
 button { appearance: none; border: 0; background: #fff; color: #1b1d21; border-radius: 5px; padding: 8px 10px; min-height: 36px; cursor: pointer; font: inherit; }
 button:hover { background: #e8efff; }
-button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid #2f6df6; outline-offset: -2px; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid #2f6df6; outline-offset: -2px; }
 .detail { padding: 10px; border-top: 1px solid #e3e5e9; width: 300px; max-width: calc(100vw - 18px); overflow-wrap: anywhere; }
 label { display: block; font-weight: 600; margin-bottom: 6px; }
-input, textarea { display: block; width: 100%; padding: 8px; border: 1px solid #89919d; border-radius: 4px; background: white; color: #1b1d21; font: inherit; }
+input, select, textarea { display: block; width: 100%; padding: 8px; border: 1px solid #89919d; border-radius: 4px; background: white; color: #1b1d21; font: inherit; }
 textarea { resize: vertical; min-height: 72px; max-height: 160px; }
 .submit { background: #e8efff; margin-top: 6px; }
 .status { margin: 0; white-space: pre-wrap; }

@@ -1,3 +1,4 @@
+import type { HighlightAction, TargetLanguage } from './types';
 /**
  * Client for the Python backend. Request and response shapes follow
  * docs/api.md; keep the two in step.
@@ -96,6 +97,8 @@ export interface ExplainTab {
 }
 
 export interface ExplainRequest {
+  action?: HighlightAction;
+  target_language?: TargetLanguage;
   selected_text: string;
   page_text?: string;
   other_tabs?: ExplainTab[];

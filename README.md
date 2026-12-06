@@ -89,7 +89,7 @@ events from tabs. Every open side panel (one per window) gets every
 `tabs:changed` and `page:selectionChanged`; `usePageState` ignores other windows
 and tabs.
 
-**Notes are highlights.** The selection menu is Explain, Ask and Note.
+**Notes are highlights.** The selection menu offers Explain, Ask, Note, and More. More opens Summarize, Define, Translate, and Find in my tabs. Open the side panel to complete privacy onboarding before using them. See [Settings and privacy](docs/settings-privacy.md) and [highlight evaluations](evals/README.md).
 Everything saved goes through the annotation layer
 ([`content/annotationLayer.ts`](src/content/annotationLayer.ts)), so it is drawn
 on the page and comes back on every visit. Clicking a highlight opens its card:
