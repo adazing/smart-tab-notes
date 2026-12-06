@@ -7,7 +7,6 @@ import { sendToBackground } from '../shared/messages';
 let privacyChanged: (allowed: boolean) => void;
 vi.mock('../shared/privacy', () => ({ watchPagePrivacy: vi.fn((callback: (allowed: boolean) => void) => { privacyChanged = callback; callback(true); return () => {}; }) }));
 
-vi.mock('../shared/messages', () => ({ sendToBackground: vi.fn(async () => ({ ok: true, data: { ok: true } })) }));
 vi.mock('../shared/messages', () => ({ sendToBackground: vi.fn() }));
 
 /** What the worker answers per message kind, unless a test overrides it. */
@@ -274,14 +273,21 @@ describe('positioning', () => {
 });
 
 it('dismisses toolbar and prevents actions when blocked, and re-enables after unblock', () => {
-  select(); click('Highlight');
+  select();
+  expect(panel().hidden).toBe(false);
+
   privacyChanged(false);
   expect(panel().hidden).toBe(true);
-  expect(root().querySelectorAll('.highlight')).toHaveLength(0);
+
+  // The buttons are still in the shadow root, so a click on one has to be
+  // refused on its own: nothing is asked of the worker, and nothing is saved.
   vi.mocked(sendToBackground).mockClear();
-  select(); click('Explain'); click('Highlight');
+  annotations.save.mockClear();
+  select(); click('Explain'); click('Ask'); click('Note');
   expect(panel().hidden).toBe(true);
   expect(sendToBackground).not.toHaveBeenCalled();
+  expect(annotations.save).not.toHaveBeenCalled();
+
   privacyChanged(true); select();
   expect(panel().hidden).toBe(false);
 });

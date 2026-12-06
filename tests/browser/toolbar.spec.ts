@@ -4,6 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 // @ts-expect-error -- plain JS helper, no type declarations
 import { startMockBackend } from '../../scripts/mock-backend.mjs';
+import { completePrivacyOnboarding } from './onboarding';
 
 let context: BrowserContext;
 let profile: string;
@@ -21,14 +22,6 @@ test.beforeAll(async () => {
     ignoreDefaultArgs: ['--disable-extensions', '--disable-component-extensions-with-background-pages'],
     args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
   });
-  if (!context.serviceWorkers().length) await context.waitForEvent('serviceworker');
-  const id = new URL(context.serviceWorkers()[0]!.url()).host;
-  const panel = await context.newPage();
-  await panel.goto(`chrome-extension://${id}/sidepanel.html`);
-  await expect(panel.getByRole('heading', { name: 'Your privacy controls' })).toBeVisible();
-  await panel.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(panel.getByRole('navigation')).toBeVisible();
-  await panel.close();
   // Chromium's own component extensions have service workers too; find ours
   // by name, once its extension APIs are bound.
   type Runtime = { chrome?: { runtime?: { getManifest?: () => { name: string } }; storage?: unknown } };
@@ -43,6 +36,7 @@ test.beforeAll(async () => {
   }, { timeout: 15_000 }).toBe(true);
   if (!worker) throw new Error('Smart Tab Notes service worker not found');
   extensionId = new URL(worker.url()).host;
+  await completePrivacyOnboarding(context, extensionId);
   // Point the extension at the mock instead of http://localhost:8000.
   type Storage = { chrome: { storage: { local: { set: (items: object) => Promise<void> } } } };
   await worker.evaluate(url => (globalThis as unknown as Storage).chrome.storage.local.set({ apiBaseUrl: url }), backend.url);
@@ -297,9 +291,8 @@ test('settings persist, block extraction and dismiss an open toolbar', async () 
   await page.route('https://privacy.test/**', route => route.fulfill({ contentType: 'text/html', body: '<p id="text">A private passage to explain.</p>' }));
   await page.goto('https://privacy.test/');
   await select(page, '#text');
-  const id = new URL(context.serviceWorkers()[0]!.url()).host;
   const panel = await context.newPage();
-  await panel.goto(`chrome-extension://${id}/sidepanel.html`);
+  await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
   await panel.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(panel.getByText('mail.google.com', { exact: true })).toBeVisible();
   await panel.getByLabel('Website domain or URL').fill('https://WWW.privacy.test/path');

@@ -58,8 +58,6 @@ export function App(): JSX.Element {
     });
   }, []);
 
-  if (!settings) return <main className="app__body"><p role={error ? 'alert' : 'status'}>{error || 'Loading privacy settings…'}</p></main>;
-  if (!settings.onboardingComplete || privacy) return <main className="app__body"><PrivacyView onContinue={() => void continuePrivacy()} busy={busy} error={error} /></main>;
   // Clicking a note's text on the page brings it up here.
   useEffect(() => {
     return onMessage('sidepanel', 'annotations:focused', ({ id, windowId }) => {
@@ -84,6 +82,9 @@ export function App(): JSX.Element {
     }).catch(() => {});
   }, [windowId]);
 
+  if (!settings) return <main className="app__body"><p role={error ? 'alert' : 'status'}>{error || 'Loading privacy settings…'}</p></main>;
+  if (!settings.onboardingComplete || privacy) return <main className="app__body"><PrivacyView onContinue={() => void continuePrivacy()} busy={busy} error={error} /></main>;
+
   return (
     <div className="app">
       <header className="app__header">
@@ -105,13 +106,11 @@ export function App(): JSX.Element {
 
       <main className="app__body">
         {view === 'settings' && <SettingsView settings={settings} onPrivacy={() => setPrivacy(true)} />}
-        {view === 'chat' && <ChatView />}
-        {view === 'page' && <ThisPageView key={revision} page={page} />}
         {/* Always mounted, so the conversation survives switching views. */}
         <div hidden={view !== 'chat'}>
           <ChatView activeTab={page.activeTab} />
         </div>
-        {view === 'page' && <ThisPageView page={page} focus={focus} />}
+        {view === 'page' && <ThisPageView key={revision} page={page} focus={focus} />}
         {view === 'library' && <LibraryView />}
       </main>
     </div>

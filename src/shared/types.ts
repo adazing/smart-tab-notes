@@ -149,6 +149,18 @@ export interface Ack {
 /** Payload for messages that take no arguments. */
 export type Empty = Record<string, never>;
 
+/**
+ * A toolbar action the worker only acknowledges, after checking the page is
+ * one the user allows us to read. Explain, Ask and Note now go through
+ * `explain:run` and `annotations:*`, so nothing in the page sends this any
+ * more; the contract and its privacy check are still here, and the
+ * background still answers them.
+ */
+export type ToolbarAction =
+  | { action: 'explain' | 'highlight'; text: string; url: string }
+  | { action: 'ask'; text: string; url: string; question: string }
+  | { action: 'note'; text: string; url: string; note: string };
+
 /* ------------------------------------------------------------------ *
  * Explain and Ask (toolbar -> background)
  * ------------------------------------------------------------------ */

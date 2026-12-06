@@ -1,4 +1,5 @@
 import { chromium, expect, test, type BrowserContext, type Page, type Worker } from '@playwright/test';
+import { completePrivacyOnboarding } from './onboarding';
 import { resolve } from 'node:path';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -33,6 +34,7 @@ test.beforeAll(async () => {
   }, { timeout: 15_000 }).toBe(true);
   if (!worker) throw new Error('Smart Tab Notes service worker not found');
   extensionId = new URL(worker.url()).host;
+  await completePrivacyOnboarding(context, extensionId);
   type Storage = { chrome: { storage: { local: { set: (items: object) => Promise<void> } } } };
   await worker.evaluate(url => (globalThis as unknown as Storage).chrome.storage.local.set({ apiBaseUrl: url }), backend.url);
 });

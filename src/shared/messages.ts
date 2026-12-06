@@ -36,6 +36,7 @@ import type {
   TabContext,
   TabGroupRef,
   TabRef,
+  ToolbarAction,
 } from './types';
 import { isFromExtensionPage } from './senders';
 
@@ -58,6 +59,8 @@ export interface MessageContracts {
   'toolbar:action': {
     request: ToolbarAction;
     response: Ack;
+  };
+
   /**
    * Toolbar Explain and Ask. The worker reads the sender's tab and other tabs
    * in its window (getTabContext), calls POST /explain and replies with the

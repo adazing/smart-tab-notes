@@ -267,19 +267,7 @@ export function installSelectionToolbar(annotations: AnnotationLayer, options: T
   }
 
   button('Explain', () => {
-    if (!allowed || !snapshot) return;
-    const selected = snapshot;
-    closeDetail();
-    status('Loading explanation… (Week 1 demo)');
-    void report({ action: 'explain', text: selected.text, url: selected.url });
-    explanationTimer = window.setTimeout(() => {
-      if (snapshot === selected) status('Mock explanation: this selected passage introduces an idea. An AI explanation will replace this demo in Week 2.');
-    }, 500);
-  }, actions);
-
-  function openEditor(action: 'ask' | 'note'): void {
-    if (!allowed || !snapshot) return;
-    if (!snapshot || !userInitiated()) return;
+    if (!allowed || !snapshot || !userInitiated()) return;
     void explain(snapshot);
   }, actions);
 
@@ -382,7 +370,7 @@ export function installSelectionToolbar(annotations: AnnotationLayer, options: T
     else dispose();
   }, { signal });
   host.addEventListener('smart-tab-notes:dispose', dispose, { signal });
-  const offPrivacy = watchPagePrivacy(value => { allowed = value; if (!value) { hide(); highlights.clear(); } });
+  const offPrivacy = watchPagePrivacy(value => { allowed = value; if (!value) hide(); });
   uninstall = dispose;
   schedule();
   return dispose;

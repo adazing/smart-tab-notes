@@ -75,7 +75,7 @@ function readPageContext(): PageContext {
 
 registerHandlers('content', {
   'data:cleared': async ({ url }) => {
-    if (!url || normalizeUrl(location.href) === url) installSelectionToolbar();
+    if (!url || normalizeUrl(location.href) === url) installSelectionToolbar(annotations);
     return { ok: true };
   },
   'ping': async () => ({ ok: true, endpoint: 'content', at: Date.now() }),

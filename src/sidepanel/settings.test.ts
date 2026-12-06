@@ -24,10 +24,16 @@ async function click(label: string): Promise<void> {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubGlobal('chrome', { windows: { getCurrent: async () => ({ id: 42 }) } });
+  // The chat view is mounted whichever section is showing, so these tests
+  // render it too: jsdom has no scrollIntoView, and it asks for the tab list.
+  Element.prototype.scrollIntoView = vi.fn();
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   container = document.createElement('div'); document.body.append(container); root = createRoot(container);
   vi.mocked(getPrivacySettings).mockResolvedValue(settings);
-  vi.mocked(sendToBackground).mockResolvedValue({ ok: true, data: settings });
+  vi.mocked(sendToBackground).mockImplementation((async (kind: string) =>
+    kind === 'tabs:list'
+      ? { ok: true, data: { tabs: [], groups: [] } }
+      : { ok: true, data: settings }) as never);
 });
 afterEach(async () => { await act(async () => root.unmount()); container.remove(); });
 async function renderSettings(): Promise<void> {
