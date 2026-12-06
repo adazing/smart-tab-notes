@@ -9,11 +9,12 @@ import { canReadUrl, watchPagePrivacy } from '../shared/privacy';
  * tabs are never read silently.
  *
  * The selection toolbar and the saved-note layer are installed at the
- * bottom of this file.
+ * bottom of this file, and only on a page the user's privacy settings
+ * allow us to read: on a blocked page neither one exists.
  */
 
 import { touchesEditable } from './selection';
-import { installAnnotationLayer } from './annotationLayer';
+import { installAnnotationLayer, type AnnotationLayer } from './annotationLayer';
 import { buildTextIndex, offsetsFromRange } from './textIndex';
 import { installSelectionToolbar } from './toolbar';
 import { ANCHOR_CONTEXT_CHARS, quoteAt } from '../shared/anchor';
@@ -35,8 +36,8 @@ const LOG = '[smart-tab-notes:content]';
  * on. Falling back to the raw selection keeps the message useful on pages
  * the index cannot read, such as a selection inside another shadow root.
  */
+/** Whether this page is one the user's settings allow us to read. */
 let allowed = false;
-watchPagePrivacy(value => { allowed = value; });
 
 function describeSelection(): SelectionInfo | null {
   if (!allowed) return null;
@@ -75,7 +76,12 @@ function readPageContext(): PageContext {
 
 registerHandlers('content', {
   'data:cleared': async ({ url }) => {
-    if (!url || normalizeUrl(location.href) === url) installSelectionToolbar(annotations);
+    // Everything saved for this page is gone, so start our UI over rather
+    // than leave highlights on the page for notes that no longer exist.
+    if ((!url || normalizeUrl(location.href) === url) && annotations) {
+      setPageUi(false);
+      setPageUi(true);
+    }
     return { ok: true };
   },
   'ping': async () => ({ ok: true, endpoint: 'content', at: Date.now() }),
@@ -134,5 +140,30 @@ console.debug(LOG, 'ready');
  * starts looking for this page's saved notes as soon as it is installed.
  * ------------------------------------------------------------------ */
 
-const annotations = installAnnotationLayer();
-installSelectionToolbar(annotations);
+let annotations: AnnotationLayer | undefined;
+let toolbar: (() => void) | undefined;
+
+/**
+ * Put our UI on the page, or take it off again.
+ *
+ * A page the user has blocked gets neither part: nothing is drawn on it,
+ * its saved notes are never asked for, and there is no toolbar to act
+ * from. Blocking a domain while a page of it is open takes the UI off that
+ * page too, and unblocking puts it back.
+ */
+function setPageUi(on: boolean): void {
+  if (on) {
+    annotations = installAnnotationLayer();
+    toolbar = installSelectionToolbar(annotations);
+    return;
+  }
+  toolbar?.();
+  annotations?.dispose();
+  toolbar = undefined;
+  annotations = undefined;
+}
+
+watchPagePrivacy(value => {
+  allowed = value;
+  if (value !== (annotations !== undefined)) setPageUi(value);
+});

@@ -291,6 +291,12 @@ test('settings persist, block extraction and dismiss an open toolbar', async () 
   await page.route('https://privacy.test/**', route => route.fulfill({ contentType: 'text/html', body: '<p id="text">A private passage to explain.</p>' }));
   await page.goto('https://privacy.test/');
   await select(page, '#text');
+  // A note on this page, so blocking can be seen to take its highlight away.
+  await page.locator('#smart-tab-notes-selection-toolbar .panel')
+    .getByRole('button', { name: 'Note', exact: true }).click();
+  await expect(page.locator('[data-smart-tab-notes-highlight]').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await select(page, '#text');
   const panel = await context.newPage();
   await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
   await panel.getByRole('button', { name: 'Settings', exact: true }).click();
@@ -299,6 +305,13 @@ test('settings persist, block extraction and dismiss an open toolbar', async () 
   await panel.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(panel.getByRole('status')).toContainText('Blocked sites saved');
   await expect(page.locator('#smart-tab-notes-selection-toolbar .panel')).toBeHidden();
+  // The saved-note layer goes with it: no highlight on the page, and no
+  // host to draw one in, now and on every later visit while it is blocked.
+  await expect(page.locator('[data-smart-tab-notes-highlight]')).toHaveCount(0);
+  await expect(page.locator('#smart-tab-notes-annotations')).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('#smart-tab-notes-annotations')).toHaveCount(0);
+  await expect(page.locator('[data-smart-tab-notes-highlight]')).toHaveCount(0);
   const blocked = await panel.evaluate(async () => {
     const tabs = await chrome.tabs.query({});
     const tab = tabs.find(tab => tab.url?.startsWith('https://privacy.test/'))!;
@@ -310,6 +323,8 @@ test('settings persist, block extraction and dismiss an open toolbar', async () 
   await expect(panel.getByText('privacy.test', { exact: true })).toBeVisible();
   await panel.getByRole('button', { name: 'Remove privacy.test', exact: true }).click();
   await expect(panel.getByRole('status')).toContainText('Blocked sites saved');
+  // Unblocking puts the layer back on the open page, note and all.
+  await expect(page.locator('[data-smart-tab-notes-highlight]').first()).toBeVisible();
   await select(page, '#text');
   const allowed = await panel.evaluate(async () => {
     const tabs = await chrome.tabs.query({});

@@ -104,6 +104,12 @@ registerHandlers('background', {
   /** Toolbar Explain and Ask. Reads the sender's tab and others in its window. */
   'explain:run': async (payload, sender) => {
     if (!isFromTab(sender, EXTENSION_ORIGIN) || !sender.tab) return { ok: false, error: 'Not from a tab.' };
+    // Explain reads this page and the others open beside it, so a page the
+    // user has blocked is answered with nothing -- as is a payload naming
+    // one, which is not necessarily the page the sender is on.
+    if (!await canReadUrl(sender.tab.url ?? '') || !await canReadUrl(payload.url)) {
+      return { ok: false, error: 'Reading is disabled for this page.' };
+    }
     return runExplain(payload, sender.tab);
   },
 

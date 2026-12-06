@@ -53,6 +53,23 @@ it('rejects content-script preference changes and selected text from blocked ori
   expect(response.ok).toBe(false);
 });
 
+it('refuses Explain for a blocked page, by sender and by payload', async () => {
+  await update('complete');
+  const explain = handlers['explain:run'] as MessageHandler<'explain:run'>;
+  const payload = { text: 'a line', url: 'https://example.com/article' };
+
+  // Explain reads the page and the tabs beside it, so a blocked sender gets
+  // nothing -- and neither does a payload naming a blocked page, which the
+  // sender does not have to be on.
+  expect(await explain(payload, { tab: { id: 1, url: 'https://chase.com/statements' } as chrome.tabs.Tab }))
+    .toEqual({ ok: false, error: 'Reading is disabled for this page.' });
+  expect(await explain({ ...payload, url: 'https://chase.com/statements' }, { tab: { id: 1, url: payload.url } as chrome.tabs.Tab }))
+    .toEqual({ ok: false, error: 'Reading is disabled for this page.' });
+  // The side panel is not a tab: Explain is only answered for the page it runs on.
+  expect(await explain(payload, { url: 'chrome-extension://test/sidepanel.html' }))
+    .toEqual({ ok: false, error: 'Not from a tab.' });
+});
+
 it('preserves main sender checks alongside privacy checks', async () => {
   await update('complete');
   const action = handlers['toolbar:action'] as MessageHandler<'toolbar:action'>;
