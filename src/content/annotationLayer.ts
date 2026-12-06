@@ -26,6 +26,7 @@ import { normalizeUrl } from '../shared/normalize-url';
 import type { Annotation, AnnotationSource } from '../shared/storage-types';
 import type { AnchorMatch } from '../shared/types';
 import { highlightIdAt, paintPieces, unpaint } from './highlightSpans';
+import { installKeyboardLock } from './keyboardLock';
 import { toolbarPosition } from './selection';
 import { buildTextIndex, piecesFromOffsets, targetFromRange } from './textIndex';
 
@@ -155,6 +156,8 @@ export function installAnnotationLayer(options: { requireUserGesture?: boolean }
   const controller = new AbortController();
   const { signal } = controller;
   const entries = new Map<string, Entry>();
+  // The note box is a text box on someone else's page: see keyboardLock.ts.
+  const keyboard = installKeyboardLock(host, signal);
 
   let openId: string | null = null;
   /** A note just saved, whose card opens as soon as it is drawn. */
@@ -174,6 +177,14 @@ export function installAnnotationLayer(options: { requireUserGesture?: boolean }
   let dismissedId: string | null = null;
   let pinned = false;
   let editing = false;
+  /** The open note box, while there is one. */
+  let noteField: HTMLTextAreaElement | null = null;
+  /**
+   * A note typed but not in storage: what a box held when a save was
+   * refused. It goes back in the box, so the words are never the thing we
+   * lose to a failure.
+   */
+  let draft: { id: string; note: string } | null = null;
   let hoveringCard = false;
   let restoringFocus = false;
   /**
@@ -385,8 +396,42 @@ export function installAnnotationLayer(options: { requireUserGesture?: boolean }
     position();
   }
 
+  /**
+   * Keep what is in the note box, because it is about to leave the screen
+   * without the user having said what to do with it: they clicked away,
+   * scrolled the highlight out of view, or the page redrew under them.
+   * Words someone typed are theirs, so the quiet outcome is to save them.
+   *
+   * Cancel and Escape go through `discardEditor`: those say "throw this
+   * away" out loud, and that is still the way to.
+   */
+  function commitEditor(): void {
+    const field = noteField;
+    const entry = openId === null ? undefined : entries.get(openId);
+    noteField = null;
+    if (!editing) return;
+    editing = false;
+    if (!field || !entry) return;
+    const note = field.value.trim();
+    if (note === (entry.annotation.note ?? '')) return;
+    void saveNote(entry, note);
+  }
+
+  /** Leave the box behind on purpose: Cancel, Escape, or a note that is gone. */
+  function discardEditor(): void {
+    editing = false;
+    noteField = null;
+    draft = null;
+  }
+
   function closeCard(restoreFocus = false): void {
     window.clearTimeout(hideTimer);
+    // restoreFocus marks the closes the user asked for: Escape and Close,
+    // which leave an unsaved note behind. Any other close is something
+    // happening to the card, not a decision about the note in it.
+    if (restoreFocus) discardEditor();
+    else commitEditor();
+    keyboard.release();
     // Closing moves the page under the pointer. Wait for a real move before
     // treating what lands beneath it as a hover, or Escape reopens the card
     // on whichever highlight the pointer happens to be resting on.
@@ -418,6 +463,8 @@ export function installAnnotationLayer(options: { requireUserGesture?: boolean }
 
   function renderCard(entry: Entry): void {
     card.replaceChildren();
+    // Anything but the note box leaves the page's keyboard alone.
+    if (!editing) { keyboard.release(); noteField = null; }
 
     const quote = document.createElement('blockquote');
     quote.className = 'quote';
@@ -431,7 +478,8 @@ export function installAnnotationLayer(options: { requireUserGesture?: boolean }
       heading('Note', card);
       const form = document.createElement('form');
       const field = document.createElement('textarea');
-      field.value = entry.annotation.note ?? '';
+      const unsaved = draft?.id === entry.annotation.id ? draft.note : null;
+      field.value = unsaved ?? entry.annotation.note ?? '';
       field.setAttribute('aria-label', 'Note about this text');
       field.placeholder = 'Add a note (optional)';
       form.append(field);
@@ -440,7 +488,7 @@ export function installAnnotationLayer(options: { requireUserGesture?: boolean }
       const submit = button('Save note', actions, () => {});
       submit.type = 'submit';
       button('Cancel', actions, () => {
-        editing = false;
+        discardEditor();
         renderCard(entry);
       }, true);
       form.append(actions);
@@ -450,7 +498,8 @@ export function installAnnotationLayer(options: { requireUserGesture?: boolean }
       }, { signal });
       card.append(form);
       position();
-      field.focus();
+      noteField = field;
+      keyboard.hold(field);
       return;
     }
 
@@ -516,6 +565,8 @@ export function installAnnotationLayer(options: { requireUserGesture?: boolean }
       position();
       return;
     }
+    // Another note's card is about to replace this one, box and all.
+    if (editing) commitEditor();
     openId = id;
     pinned = pin || edit;
     editing = edit;
@@ -574,15 +625,31 @@ export function installAnnotationLayer(options: { requireUserGesture?: boolean }
    * ---------------------------------------------------------------- */
 
   async function saveNote(entry: Entry, note: string): Promise<void> {
-    const result = await sendToBackground('annotations:update', { id: entry.annotation.id, note });
+    const id = entry.annotation.id;
+    const result = await sendToBackground('annotations:update', { id, note });
     if (disposed) return;
     if (!result.ok || !result.data.ok || !result.data.annotation) {
-      status(result.ok ? result.data.reason ?? 'Could not save this note.' : messagingProblem(result.error));
+      const reason = result.ok
+        ? result.data.reason ?? 'Could not save this note.'
+        : messagingProblem(result.error);
+      // The box may already be off the screen: this save was the one we
+      // made for the user as they clicked away. Put it back, with their
+      // words in it and the reason underneath, rather than drop both.
+      if (openId !== id || !editing) {
+        draft = { id, note };
+        openCard(id, true, true);
+      }
+      if (openId !== id) {
+        console.warn('[smart-tab-notes] note not saved:', reason, note);
+        return;
+      }
+      status(reason);
       return;
     }
+    if (draft?.id === id) draft = null;
     entry.annotation = result.data.annotation;
     editing = false;
-    if (openId === entry.annotation.id) renderCard(entry);
+    if (openId === id) renderCard(entry);
   }
 
   /** True when the user, not a page script, just interacted with the card. */
@@ -675,7 +742,8 @@ export function installAnnotationLayer(options: { requireUserGesture?: boolean }
     const keep = new Set(saved.map((annotation) => annotation.id));
     for (const [id, entry] of entries) {
       if (keep.has(id)) continue;
-      if (openId === id) closeCard();
+      // Deleted elsewhere: there is nothing left to save a note against.
+      if (openId === id) { discardEditor(); closeCard(); }
       undraw(entry);
       entries.delete(id);
     }
@@ -825,6 +893,11 @@ export function installAnnotationLayer(options: { requireUserGesture?: boolean }
   }, 500);
 
   function dispose(): void {
+    // A note still in its box goes to storage first. On a reinstall the
+    // page is alive and this is an ordinary save; on the way out of the
+    // page it is best effort -- the worker usually has the message before
+    // the port closes, and there is nothing to lose by trying.
+    commitEditor();
     disposed = true;
     controller.abort();
     observer.disconnect();
